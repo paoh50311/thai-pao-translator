@@ -98,21 +98,25 @@ const translationSchema = {
 };
 
 function getSystemInstruction(targetLang: "th" | "pao", tone: string = "natural"): string {
-  const targetName = targetLang === "pao" ? "Pa'O (ပအိုဝ်ႏ, Taunggyi / Southern Pa'O standard using authentic Myanmar-Unicode Pa'O orthography)" : "Thai (ภาษาไทย, standard Central Thai script)";
+  const targetName =
+    targetLang === "pao"
+      ? "Pa'O (ပအိုဝ်ႏ, Taunggyi / Southern Pa'O standard using authentic Myanmar-Unicode Pa'O orthography)"
+      : "Thai (ภาษาไทย, standard Central Thai script)";
   const toneInstruction =
     tone === "polite"
       ? "Use a polite, respectful register (e.g., adding ဩ / ဗွေႏ in Pa'O, or ครับ/ค่ะ in Thai)."
       : tone === "casual"
-        ? "Use a natural everyday conversational register among friends or family."
+        ? "Use a natural, informal everyday register among friends or loved ones (do NOT append formal ครับ/ค่ะ in Thai unless specifically required; use natural casual phrasing like เลย, นะ, อร่อยมาก, etc.)."
         : "Use a natural, clear, widely understood register suitable for daily communication.";
 
   return [
     `You are an expert bilingual linguist specializing in Thai (ภาษาไทย) and Pa'O (ပအိုဝ်ႏ, the Karenic language spoken in Shan State, Myanmar and Northern Thailand).`,
     `Translate the user's input accurately into ${targetName}.`,
     toneInstruction,
-    `CRITICAL ORTHOGRAPHY RULES:`,
-    `- When translating into Pa'O, write authentic Pa'O using standard Myanmar-Unicode Pa'O script (including proper Pa'O tone marks such as U+108F 'ႏ', U+1086 'ꩻ', U+1038 'း', U+1037 '့' as used in standard Taunggyi Pa'O orthography, e.g., မင်္ဂလာႏဒျာႏဩ, ကေꩻဇူꩻတင်ႏငါႏဩ, နာꩻအဝ်ႏဟဝ်နေဟောင်း). Do NOT substitute Burmese words where distinct Pa'O vocabulary exists.`,
-    `- When translating into Thai, write natural, idiomatic Thai script.`,
+    `CRITICAL ORTHOGRAPHY & INPUT RULES:`,
+    `- Recognize both formal Taunggyi Pa'O Unicode orthography (with tone marks U+108F 'ႏ' and U+1086 'ꩻ') AND casual/mobile-keyboard Pa'O spellings (for example: အွီး for အွီႏ 'delicious', စွဉ်း for စွဉ်ႏ, ငါး for ငါႏ 'very', လွုမ်ꩻ 'only').`,
+    `- When translating into Pa'O, write authentic Pa'O using standard Myanmar-Unicode Pa'O script (including proper Pa'O tone marks such as 'ႏ', 'ꩻ', 'း', '့', e.g., မင်္ဂလာႏဒျာႏဩ, ကေꩻဇူꩻတင်ႏငါႏဩ, နာꩻအဝ်ႏဟဝ်နေဟောင်း). Do NOT substitute Burmese words where distinct Pa'O vocabulary exists.`,
+    `- When translating into Thai, write natural, idiomatic Thai script matching the requested tone.`,
     `- Provide a clear, readable romanized phonetic pronunciation for the translated output.`,
     `- Provide up to 6 concise items in wordBreakdown showing key words or expressions from the translation.`,
     `- Keep culturalNote concise (1–2 sentences max) with practical usage or dialect guidance.`,
@@ -132,7 +136,72 @@ function parseJsonSafely<T>(raw: string | undefined, fallbackError: string): T {
   return JSON.parse(cleaned) as T;
 }
 
-async function withRetry<T>(fn: () => Promise<T>, retries = 2): Promise<T> {
+async function withTimeout<T>(promise: Promise<T>, timeoutMs: number): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      promise,
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(() => {
+          const timeoutErr = new Error("Model request timed out") as Error & { status?: number };
+          timeoutErr.status = 504;
+          reject(timeoutErr);
+        }, timeoutMs);
+      }),
+    ]);
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
+async function generateTranslationWithFallback(
+  contents: Parameters<typeof ai.models.generateContent>[0]["contents"],
+  systemInstruction: string,
+) {
+  try {
+    return await withTimeout(
+      ai.models.generateContent({
+        model: "gemini-4-hydrogen",
+        contents,
+        config: {
+          systemInstruction,
+          thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+          responseMimeType: "application/json",
+          responseSchema: translationSchema,
+        },
+      }),
+      18000,
+    );
+  } catch (err: unknown) {
+    const status = (err as { status?: number })?.status;
+    const msg = (err as { message?: string })?.message || "";
+    const shouldFallback =
+      status === 503 ||
+      status === 504 ||
+      status === 500 ||
+      status === 429 ||
+      msg.includes("UNAVAILABLE") ||
+      msg.includes("high demand") ||
+      msg.includes("timed out");
+
+    if (!shouldFallback) {
+      throw err;
+    }
+
+    return await ai.models.generateContent({
+      model: "gemini-3.1-flash-lite",
+      contents,
+      config: {
+        systemInstruction,
+        thinkingConfig: { thinkingLevel: ThinkingLevel.MINIMAL },
+        responseMimeType: "application/json",
+        responseSchema: translationSchema,
+      },
+    });
+  }
+}
+
+async function withRetry<T>(fn: () => Promise<T>, retries = 1): Promise<T> {
   let lastError: unknown;
   for (let attempt = 0; attempt <= retries; attempt++) {
     try {
@@ -150,9 +219,22 @@ async function withRetry<T>(fn: () => Promise<T>, retries = 2): Promise<T> {
   throw lastError;
 }
 
+function extractReadableErrorMessage(rawMessage: string): string {
+  try {
+    const parsed = JSON.parse(rawMessage) as { error?: { message?: string } };
+    if (parsed?.error?.message) {
+      return parsed.error.message;
+    }
+  } catch {
+    // Not JSON
+  }
+  return rawMessage;
+}
+
 function formatApiError(err: unknown): { status: number; message: string } {
   const errObj = err as { status?: number; message?: string };
-  const msg = errObj?.message || "Unexpected translation error.";
+  const rawMsg = errObj?.message || "Unexpected translation error.";
+  const msg = extractReadableErrorMessage(rawMsg);
   const status = typeof errObj?.status === "number" && errObj.status >= 400 && errObj.status < 600 ? errObj.status : 500;
   if (msg.includes("API_KEY_INVALID") || status === 403 || status === 401) {
     return {
@@ -164,6 +246,12 @@ function formatApiError(err: unknown): { status: number; message: string } {
     return {
       status: 429,
       message: "Translation quota temporarily reached. Please wait a moment and try again.",
+    };
+  }
+  if (status === 503 || msg.includes("high demand")) {
+    return {
+      status: 503,
+      message: "Translation model is temporarily busy. Please tap Translate again.",
     };
   }
   return { status, message: msg };
@@ -227,17 +315,9 @@ async function startServer() {
           : "Auto-detect the source language (Thai, Pa'O, English, or Burmese).";
 
     try {
-      const response = await withRetry(() =>
-        ai.models.generateContent({
-          model: "gemini-4-hydrogen",
-          contents: `${sourceHint}\n\nTranslate the following text:\n"""\n${text.trim()}\n"""`,
-          config: {
-            systemInstruction: getSystemInstruction(targetLang, tone),
-            thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
-            responseMimeType: "application/json",
-            responseSchema: translationSchema,
-          },
-        }),
+      const response = await generateTranslationWithFallback(
+        `${sourceHint}\n\nTranslate the following text:\n"""\n${text.trim()}\n"""`,
+        getSystemInstruction(targetLang, tone),
       );
 
       const parsed = parseJsonSafely<TranslationResult>(
@@ -267,29 +347,21 @@ async function startServer() {
     const cleanBase64 = imageBase64.replace(/^data:[^;]+;base64,/, "");
 
     try {
-      const response = await withRetry(() =>
-        ai.models.generateContent({
-          model: "gemini-4-hydrogen",
-          contents: {
-            parts: [
-              {
-                inlineData: {
-                  mimeType,
-                  data: cleanBase64,
-                },
+      const response = await generateTranslationWithFallback(
+        {
+          parts: [
+            {
+              inlineData: {
+                mimeType,
+                data: cleanBase64,
               },
-              {
-                text: `Examine this image carefully. Extract all visible text (signs, menus, labels, handwriting, or documents), place the exact extracted text into sourceText, detect its language, and translate it accurately into ${targetLang === "pao" ? "Pa'O" : "Thai"}. If no readable text is visible, explain that briefly in sourceText and culturalNote.`,
-              },
-            ],
-          },
-          config: {
-            systemInstruction: getSystemInstruction(targetLang, tone),
-            thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
-            responseMimeType: "application/json",
-            responseSchema: translationSchema,
-          },
-        }),
+            },
+            {
+              text: `Examine this image carefully. Extract all visible text (signs, menus, labels, handwriting, or documents), place the exact extracted text into sourceText, detect its language, and translate it accurately into ${targetLang === "pao" ? "Pa'O" : "Thai"}. If no readable text is visible, explain that briefly in sourceText and culturalNote.`,
+            },
+          ],
+        },
+        getSystemInstruction(targetLang, tone),
       );
 
       const parsed = parseJsonSafely<TranslationResult>(
@@ -357,17 +429,9 @@ async function startServer() {
         return;
       }
 
-      const translateResp = await withRetry(() =>
-        ai.models.generateContent({
-          model: "gemini-4-hydrogen",
-          contents: `Transcribed speech (${sourceLang === "auto" ? "auto-detected" : sourceLang}):\n"""\n${transcript}\n"""\nTranslate this transcribed speech accurately.`,
-          config: {
-            systemInstruction: getSystemInstruction(targetLang, tone),
-            thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
-            responseMimeType: "application/json",
-            responseSchema: translationSchema,
-          },
-        }),
+      const translateResp = await generateTranslationWithFallback(
+        `Transcribed speech (${sourceLang === "auto" ? "auto-detected" : sourceLang}):\n"""\n${transcript}\n"""\nTranslate this transcribed speech accurately.`,
+        getSystemInstruction(targetLang, tone),
       );
 
       const parsed = parseJsonSafely<TranslationResult>(
