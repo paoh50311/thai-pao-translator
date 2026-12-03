@@ -7,6 +7,9 @@ on:
       - master
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build-apk:
     name: Build Thai-PaO Debug APK
@@ -58,10 +61,23 @@ jobs:
           chmod +x gradlew
           ./gradlew assembleDebug --no-daemon
 
+      - name: Prepare APK filename
+        run: cp android/app/build/outputs/apk/debug/app-debug.apk Thai-PaO-debug.apk
+
       - name: Upload Debug APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: Thai-PaO-debug-apk
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          path: Thai-PaO-debug.apk
           retention-days: 30
           if-no-files-found: error
+
+      - name: Publish APK to GitHub Releases
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if gh release view latest >/dev/null 2>&1; then
+            gh release upload latest Thai-PaO-debug.apk --clobber
+          else
+            gh release create latest Thai-PaO-debug.apk --title "Thai-PaO Latest APK" --notes "Automated Android APK build for Thai-PaO Translator."
+          fi
