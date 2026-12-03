@@ -1,0 +1,6 @@
+{
+  "name": "Thai-PaO",
+  "description": "Bidirectional Thai and Pa'O language translator supporting text, camera/image OCR, and voice translation with phonetic guides.",
+  "requestFramePermissions": ["camera", "microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

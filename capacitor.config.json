@@ -1,0 +1,8 @@
+{
+  "appId": "com.pao.thaipao.translator",
+  "appName": "Thai-PaO",
+  "webDir": "dist",
+  "server": {
+    "androidScheme": "https"
+  }
+}

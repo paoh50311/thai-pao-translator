@@ -1,0 +1,263 @@
+import React, { useEffect, useRef, useState } from "react";
+import { Loader2, Mic, Square, Upload } from "lucide-react";
+import { LangCode } from "../types/translator";
+
+interface VoiceInputPanelProps {
+  sourceLang: LangCode | "auto";
+  targetLang: LangCode;
+  isLoading: boolean;
+  onTranslateVoice: (audioBase64: string, mimeType: string) => void;
+}
+
+const BAR_COUNT = 20;
+
+export const VoiceInputPanel: React.FC<VoiceInputPanelProps> = ({
+  sourceLang,
+  targetLang,
+  isLoading,
+  onTranslateVoice,
+}) => {
+  const [isRecording, setIsRecording] = useState(false);
+  const [elapsedSec, setElapsedSec] = useState(0);
+  const [micError, setMicError] = useState<string | null>(null);
+  const [levels, setLevels] = useState<number[]>(() => Array(BAR_COUNT).fill(0.18));
+
+  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+  const streamRef = useRef<MediaStream | null>(null);
+  const chunksRef = useRef<Blob[]>([]);
+  const timerRef = useRef<number | null>(null);
+  const rafRef = useRef<number | null>(null);
+  const audioCtxRef = useRef<AudioContext | null>(null);
+  const audioFileRef = useRef<HTMLInputElement | null>(null);
+
+  const cleanupRecordingResources = () => {
+    if (timerRef.current !== null) {
+      window.clearInterval(timerRef.current);
+      timerRef.current = null;
+    }
+    if (rafRef.current !== null) {
+      cancelAnimationFrame(rafRef.current);
+      rafRef.current = null;
+    }
+    if (audioCtxRef.current) {
+      audioCtxRef.current.close().catch(() => {});
+      audioCtxRef.current = null;
+    }
+    if (streamRef.current) {
+      streamRef.current.getTracks().forEach((track) => track.stop());
+      streamRef.current = null;
+    }
+    setLevels(Array(BAR_COUNT).fill(0.18));
+  };
+
+  useEffect(() => {
+    return () => {
+      if (mediaRecorderRef.current && mediaRecorderRef.current.state !== "inactive") {
+        mediaRecorderRef.current.stop();
+      }
+      cleanupRecordingResources();
+    };
+  }, []);
+
+  const startRecording = async () => {
+    setMicError(null);
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      setMicError("Microphone recording is not supported in this browser. You can upload an audio clip instead.");
+      return;
+    }
+
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      streamRef.current = stream;
+
+      const preferredTypes = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4", "audio/ogg"];
+      const supportedMime = preferredTypes.find((type) => MediaRecorder.isTypeSupported(type)) || "";
+      const recorder = supportedMime
+        ? new MediaRecorder(stream, { mimeType: supportedMime })
+        : new MediaRecorder(stream);
+
+      chunksRef.current = [];
+      recorder.ondataavailable = (event) => {
+        if (event.data.size > 0) {
+          chunksRef.current.push(event.data);
+        }
+      };
+
+      recorder.onstop = () => {
+        const finalMime = (recorder.mimeType || "audio/webm").split(";")[0];
+        const blob = new Blob(chunksRef.current, { type: finalMime });
+        cleanupRecordingResources();
+
+        if (blob.size < 256) {
+          setMicError("Recording was too short. Hold and speak for at least one second.");
+          return;
+        }
+
+        const reader = new FileReader();
+        reader.onload = () => {
+          if (typeof reader.result === "string") {
+            onTranslateVoice(reader.result, finalMime);
+          }
+        };
+        reader.readAsDataURL(blob);
+      };
+
+      mediaRecorderRef.current = recorder;
+      recorder.start(200);
+      setIsRecording(true);
+      setElapsedSec(0);
+
+      timerRef.current = window.setInterval(() => {
+        setElapsedSec((prev) => prev + 1);
+      }, 1000);
+
+      const AudioContextClass = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      if (AudioContextClass) {
+        const audioCtx = new AudioContextClass();
+        audioCtxRef.current = audioCtx;
+        const source = audioCtx.createMediaStreamSource(stream);
+        const analyser = audioCtx.createAnalyser();
+        analyser.fftSize = 64;
+        source.connect(analyser);
+
+        const dataArray = new Uint8Array(analyser.frequencyBinCount);
+        const updateMeter = () => {
+          analyser.getByteFrequencyData(dataArray);
+          const nextLevels: number[] = [];
+          for (let i = 0; i < BAR_COUNT; i++) {
+            const idx = Math.min(dataArray.length - 1, Math.floor((i / BAR_COUNT) * dataArray.length));
+            const normalized = Math.max(0.16, Math.min(1, dataArray[idx] / 190));
+            nextLevels.push(normalized);
+          }
+          setLevels(nextLevels);
+          rafRef.current = requestAnimationFrame(updateMeter);
+        };
+        rafRef.current = requestAnimationFrame(updateMeter);
+      }
+    } catch {
+      cleanupRecordingResources();
+      setIsRecording(false);
+      setMicError(
+        "Microphone permission was denied or no microphone was detected. Allow microphone access or upload an audio file."
+      );
+    }
+  };
+
+  const stopRecording = () => {
+    if (mediaRecorderRef.current && mediaRecorderRef.current.state !== "inactive") {
+      mediaRecorderRef.current.stop();
+    }
+    setIsRecording(false);
+  };
+
+  const handleAudioUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setMicError(null);
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === "string") {
+        onTranslateVoice(reader.result, file.type || "audio/mp3");
+      }
+    };
+    reader.readAsDataURL(file);
+    e.target.value = "";
+  };
+
+  const formatDuration = (sec: number) => {
+    const mins = Math.floor(sec / 60);
+    const rem = sec % 60;
+    return `${String(mins).padStart(2, "0")}:${String(rem).padStart(2, "0")}`;
+  };
+
+  const speakingLanguageLabel =
+    sourceLang === "th" ? "Thai" : sourceLang === "pao" ? "Pa'O" : "Thai, Pa'O, or English";
+
+  return (
+    <div className="flex flex-col h-full justify-between gap-4">
+      <input
+        ref={audioFileRef}
+        type="file"
+        accept="audio/*"
+        onChange={handleAudioUpload}
+        className="hidden"
+        aria-label="Upload audio clip to translate"
+      />
+
+      <div className="rounded-xl border border-slate-200 bg-slate-50/80 min-h-[240px] p-6 flex flex-col items-center justify-center text-center gap-5">
+        <div className="flex items-end justify-center gap-1.5 h-16 w-full max-w-xs" aria-hidden="true">
+          {levels.map((level, index) => (
+            <div
+              key={index}
+              className={`w-2 rounded-sm transition-transform duration-75 origin-bottom ${
+                isRecording ? "bg-teal-700" : "bg-slate-300"
+              }`}
+              style={{
+                height: "100%",
+                transform: `scaleY(${level})`,
+              }}
+            />
+          ))}
+        </div>
+
+        <div className="space-y-1.5">
+          <div className="text-lg font-semibold font-mono-tabular text-slate-900">
+            {isRecording ? `Recording · ${formatDuration(elapsedSec)}` : isLoading ? "Transcribing & translating..." : "Ready for voice input"}
+          </div>
+          <p className="text-xs text-slate-500 max-w-sm leading-relaxed">
+            Speak naturally in {speakingLanguageLabel}. Speech is transcribed and translated into{" "}
+            {targetLang === "pao" ? "Pa'O (ပအိုဝ်ႏ)" : "Thai (ไทย)"}.
+          </p>
+        </div>
+      </div>
+
+      {micError && (
+        <p className="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
+          {micError}
+        </p>
+      )}
+
+      <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 pt-1">
+        {isRecording ? (
+          <button
+            type="button"
+            onClick={stopRecording}
+            className="flex-1 min-h-[44px] px-5 py-2.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-sm font-semibold transition-colors whitespace-nowrap shrink-0 flex items-center justify-center gap-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-600"
+          >
+            <Square className="w-4 h-4 fill-current" />
+            <span>Stop &amp; translate</span>
+          </button>
+        ) : (
+          <button
+            type="button"
+            onClick={startRecording}
+            disabled={isLoading}
+            className="flex-1 min-h-[44px] px-5 py-2.5 rounded-lg bg-teal-700 hover:bg-teal-800 disabled:opacity-50 text-white text-sm font-semibold transition-colors whitespace-nowrap shrink-0 flex items-center justify-center gap-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
+          >
+            {isLoading ? (
+              <>
+                <Loader2 className="w-4 h-4 animate-spin" />
+                <span>Processing audio...</span>
+              </>
+            ) : (
+              <>
+                <Mic className="w-4 h-4" />
+                <span>Start speaking</span>
+              </>
+            )}
+          </button>
+        )}
+
+        <button
+          type="button"
+          onClick={() => audioFileRef.current?.click()}
+          disabled={isRecording || isLoading}
+          className="min-h-[44px] px-4 py-2.5 rounded-lg bg-white hover:bg-slate-50 disabled:opacity-50 text-slate-700 border border-slate-300 text-sm font-medium transition-colors whitespace-nowrap shrink-0 flex items-center justify-center gap-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
+        >
+          <Upload className="w-4 h-4" />
+          <span>Upload audio</span>
+        </button>
+      </div>
+    </div>
+  );
+};

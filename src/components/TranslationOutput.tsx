@@ -1,0 +1,273 @@
+import React, { useEffect, useRef, useState } from "react";
+import { Check, Copy, Loader2, Square, Volume2 } from "lucide-react";
+import { apiUrl, parseApiJson } from "../lib/api";
+import { LangCode, TranslationResult } from "../types/translator";
+
+interface TranslationOutputProps {
+  targetLang: LangCode;
+  result: TranslationResult | null;
+  isLoading: boolean;
+  error: string | null;
+  onUseExtractedAsSource?: (text: string) => void;
+}
+
+export const TranslationOutput: React.FC<TranslationOutputProps> = ({
+  targetLang,
+  result,
+  isLoading,
+  error,
+  onUseExtractedAsSource,
+}) => {
+  const [copied, setCopied] = useState(false);
+  const [isSpeaking, setIsSpeaking] = useState(false);
+  const [isFetchingAudio, setIsFetchingAudio] = useState(false);
+  const [ttsError, setTtsError] = useState<string | null>(null);
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+
+  useEffect(() => {
+    setCopied(false);
+    setTtsError(null);
+    if (audioRef.current) {
+      audioRef.current.pause();
+      audioRef.current = null;
+    }
+    setIsSpeaking(false);
+  }, [result]);
+
+  useEffect(() => {
+    return () => {
+      if (audioRef.current) {
+        audioRef.current.pause();
+      }
+    };
+  }, []);
+
+  const handleCopy = async () => {
+    if (!result?.translatedText) return;
+    try {
+      await navigator.clipboard.writeText(result.translatedText);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1800);
+    } catch {
+      setCopied(false);
+    }
+  };
+
+  const handleToggleSpeak = async () => {
+    if (!result?.translatedText) return;
+
+    if (isSpeaking && audioRef.current) {
+      audioRef.current.pause();
+      audioRef.current.currentTime = 0;
+      setIsSpeaking(false);
+      return;
+    }
+
+    setTtsError(null);
+    setIsFetchingAudio(true);
+
+    try {
+      const resp = await fetch(apiUrl("/api/tts"), {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          text: result.translatedText,
+          language: targetLang,
+          phonetic: result.phonetic,
+        }),
+      });
+      const data = await parseApiJson<{ audioBase64: string; mimeType?: string }>(
+        resp,
+        "Unable to generate audio playback."
+      );
+
+      const audio = new Audio(`data:${data.mimeType || "audio/wav"};base64,${data.audioBase64}`);
+      audioRef.current = audio;
+      audio.onended = () => setIsSpeaking(false);
+      audio.onerror = () => {
+        setIsSpeaking(false);
+        setTtsError("Audio playback failed in this browser.");
+      };
+      await audio.play();
+      setIsSpeaking(true);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "Speech playback failed.";
+      setTtsError(msg);
+      setIsSpeaking(false);
+    } finally {
+      setIsFetchingAudio(false);
+    }
+  };
+
+  const targetLabel = targetLang === "pao" ? "Pa'O · ပအိုဝ်ႏ" : "Thai · ภาษาไทย";
+
+  return (
+    <div className="bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 flex flex-col justify-between h-full min-h-[340px]">
+      <div className="space-y-4">
+        <div className="flex items-center justify-between gap-4 pb-3 border-b border-slate-100">
+          <div className="flex items-center gap-2 text-xs font-medium text-slate-600">
+            <span className="text-slate-900 font-semibold">{targetLabel}</span>
+            {result?.detectedLanguage && (
+              <>
+                <span aria-hidden="true">·</span>
+                <span>From {result.detectedLanguage}</span>
+              </>
+            )}
+          </div>
+
+          {result && !isLoading && (
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={handleToggleSpeak}
+                disabled={isFetchingAudio}
+                className="min-h-[40px] px-3 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-medium transition-colors whitespace-nowrap shrink-0 flex items-center gap-1.5 focus-visible:outline-2 focus-visible:outline-teal-700"
+              >
+                {isFetchingAudio ? (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                ) : isSpeaking ? (
+                  <Square className="w-3.5 h-3.5 fill-current text-teal-700" />
+                ) : (
+                  <Volume2 className="w-3.5 h-3.5" />
+                )}
+                <span>{isSpeaking ? "Stop" : "Listen"}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={handleCopy}
+                className="min-h-[40px] px-3 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-medium transition-colors whitespace-nowrap shrink-0 flex items-center gap-1.5 focus-visible:outline-2 focus-visible:outline-teal-700"
+              >
+                {copied ? (
+                  <>
+                    <Check className="w-3.5 h-3.5 text-teal-700" />
+                    <span className="text-teal-700">Copied</span>
+                  </>
+                ) : (
+                  <>
+                    <Copy className="w-3.5 h-3.5" />
+                    <span>Copy</span>
+                  </>
+                )}
+              </button>
+            </div>
+          )}
+        </div>
+
+        {error && (
+          <div
+            role="alert"
+            className="rounded-xl bg-rose-50 border border-rose-200 p-4 text-sm text-rose-900"
+          >
+            {error}
+          </div>
+        )}
+
+        {isLoading ? (
+          <div className="py-10 space-y-4">
+            <div className="flex items-center gap-2.5 text-sm font-medium text-teal-800">
+              <Loader2 className="w-4 h-4 animate-spin" />
+              <span>Translating into {targetLang === "pao" ? "Pa'O" : "Thai"}...</span>
+            </div>
+            <div className="space-y-2.5">
+              <div className="h-7 w-4/5 bg-slate-100 rounded-md animate-pulse" />
+              <div className="h-4 w-3/5 bg-slate-100 rounded-md animate-pulse" />
+              <div className="h-16 w-full bg-slate-50 rounded-lg animate-pulse mt-4" />
+            </div>
+          </div>
+        ) : result ? (
+          <div className="space-y-5">
+            {result.sourceText && (
+              <div className="text-xs text-slate-500 flex items-baseline justify-between gap-3">
+                <span className="truncate">
+                  Recognized source: <strong className="font-medium text-slate-700">{result.sourceText}</strong>
+                </span>
+                {onUseExtractedAsSource && (
+                  <button
+                    type="button"
+                    onClick={() => onUseExtractedAsSource(result.sourceText)}
+                    className="text-teal-700 hover:text-teal-800 font-medium underline underline-offset-2 whitespace-nowrap shrink-0"
+                  >
+                    Edit text
+                  </button>
+                )}
+              </div>
+            )}
+
+            <div className="space-y-2">
+              <p
+                className={`text-2xl sm:text-3xl font-semibold text-slate-900 break-words ${
+                  targetLang === "pao" ? "script-pao" : "script-thai"
+                }`}
+              >
+                {result.translatedText}
+              </p>
+              {result.phonetic && (
+                <p className="text-sm font-mono-tabular text-teal-800 bg-teal-50/70 border border-teal-100 rounded-lg px-3 py-2">
+                  {result.phonetic}
+                </p>
+              )}
+            </div>
+
+            {ttsError && (
+              <p className="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
+                {ttsError}
+              </p>
+            )}
+
+            {result.wordBreakdown && result.wordBreakdown.length > 0 && (
+              <div className="pt-4 border-t border-slate-100 space-y-2.5">
+                <h3 className="text-xs font-semibold text-slate-500">
+                  Word Breakdown
+                </h3>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  {result.wordBreakdown.slice(0, 6).map((item, idx) => (
+                    <div
+                      key={`${item.source}-${idx}`}
+                      className="rounded-lg bg-slate-50 border border-slate-200/70 px-3 py-2 flex flex-col gap-0.5"
+                    >
+                      <div className="flex items-baseline justify-between gap-2">
+                        <span
+                          className={`text-sm font-semibold text-slate-900 ${
+                            targetLang === "pao" ? "script-pao" : "script-thai"
+                          }`}
+                        >
+                          {item.target}
+                        </span>
+                        <span className="text-xs text-slate-500 truncate">{item.source}</span>
+                      </div>
+                      <div className="text-[11px] font-mono-tabular text-teal-800">
+                        {item.phonetic}
+                      </div>
+                      {item.note && (
+                        <div className="text-[11px] text-slate-500 leading-snug">
+                          {item.note}
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+        ) : (
+          <div className="py-12 text-center space-y-2">
+            <p className="text-base font-medium text-slate-700">
+              Translation will appear here
+            </p>
+            <p className="text-xs text-slate-500 max-w-sm mx-auto leading-relaxed">
+              Enter Thai or Pa&apos;O text, take a photo of signage or menus, or record voice speech to receive script output and phonetic guidance.
+            </p>
+          </div>
+        )}
+      </div>
+
+      {result?.culturalNote && !isLoading && (
+        <div className="mt-5 pt-3 border-t border-slate-100 text-xs text-slate-600 leading-relaxed">
+          <span className="font-semibold text-slate-800">Usage note: </span>
+          {result.culturalNote}
+        </div>
+      )}
+    </div>
+  );
+};
