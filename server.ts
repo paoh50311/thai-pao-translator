@@ -272,17 +272,9 @@ async function startServer() {
   app.use(express.json({ limit: "15mb" }));
 
   app.use("/api", (req, res, next) => {
-    const origin = req.headers.origin;
-    const allowedMobileOrigins = new Set([
-      "https://localhost",
-      "http://localhost",
-      "capacitor://localhost",
-    ]);
-    if (origin && allowedMobileOrigins.has(origin)) {
-      res.setHeader("Access-Control-Allow-Origin", origin);
-      res.setHeader("Access-Control-Allow-Methods", "GET,POST,OPTIONS");
-      res.setHeader("Access-Control-Allow-Headers", "Content-Type,Authorization");
-    }
+    res.setHeader("Access-Control-Allow-Origin", "*");
+    res.setHeader("Access-Control-Allow-Methods", "GET,POST,OPTIONS");
+    res.setHeader("Access-Control-Allow-Headers", "Content-Type,Authorization");
     if (req.method === "OPTIONS") {
       res.sendStatus(204);
       return;

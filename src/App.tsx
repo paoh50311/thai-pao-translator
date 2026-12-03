@@ -11,7 +11,7 @@ import {
 import { ImageCapturePanel } from "./components/ImageCapturePanel";
 import { TranslationOutput } from "./components/TranslationOutput";
 import { VoiceInputPanel } from "./components/VoiceInputPanel";
-import { apiUrl, parseApiJson } from "./lib/api";
+import { postApiJson } from "./lib/api";
 import { PHRASEBOOK_ENTRIES, SCRIPT_REFERENCE } from "./data/phrasebook";
 import {
   HistoryItem,
@@ -111,18 +111,14 @@ export default function App() {
     setError(null);
 
     try {
-      const resp = await fetch(apiUrl("/api/translate-text"), {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
+      const typed = await postApiJson<TranslationResult>(
+        "/api/translate-text",
+        {
           text: trimmed,
           sourceLang: srcLang,
           targetLang: tgtLang,
           tone: selectedTone,
-        }),
-      });
-      const typed = await parseApiJson<TranslationResult>(
-        resp,
+        },
         "Translation request failed."
       );
       setResult(typed);
@@ -139,18 +135,14 @@ export default function App() {
     setError(null);
 
     try {
-      const resp = await fetch(apiUrl("/api/translate-image"), {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
+      const typed = await postApiJson<TranslationResult>(
+        "/api/translate-image",
+        {
           imageBase64,
           mimeType,
           targetLang,
           tone,
-        }),
-      });
-      const typed = await parseApiJson<TranslationResult>(
-        resp,
+        },
         "Image translation failed."
       );
       setResult(typed);
@@ -167,19 +159,15 @@ export default function App() {
     setError(null);
 
     try {
-      const resp = await fetch(apiUrl("/api/translate-voice"), {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
+      const typed = await postApiJson<TranslationResult>(
+        "/api/translate-voice",
+        {
           audioBase64,
           mimeType,
           sourceLang,
           targetLang,
           tone,
-        }),
-      });
-      const typed = await parseApiJson<TranslationResult>(
-        resp,
+        },
         "Voice translation failed."
       );
       setResult(typed);

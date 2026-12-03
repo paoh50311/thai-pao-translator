@@ -43,7 +43,7 @@ jobs:
 
       - name: Build web assets for APK
         env:
-          VITE_API_BASE_URL: ${{ vars.APP_API_URL || 'https://ais-pre-lvkly7mdqgibtvsjhmrhpi-592987254268.asia-northeast1.run.app' }}
+          VITE_API_BASE_URL: ${{ vars.APP_API_URL || 'https://thai-pao.ai.studio' }}
         run: npm run build
 
       - name: Ensure Android project exists

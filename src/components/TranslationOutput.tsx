@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Check, Copy, Loader2, Square, Volume2 } from "lucide-react";
-import { apiUrl, parseApiJson } from "../lib/api";
+import { postApiJson } from "../lib/api";
 import { LangCode, TranslationResult } from "../types/translator";
 
 interface TranslationOutputProps {
@@ -67,17 +67,13 @@ export const TranslationOutput: React.FC<TranslationOutputProps> = ({
     setIsFetchingAudio(true);
 
     try {
-      const resp = await fetch(apiUrl("/api/tts"), {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
+      const data = await postApiJson<{ audioBase64: string; mimeType?: string }>(
+        "/api/tts",
+        {
           text: result.translatedText,
           language: targetLang,
           phonetic: result.phonetic,
-        }),
-      });
-      const data = await parseApiJson<{ audioBase64: string; mimeType?: string }>(
-        resp,
+        },
         "Unable to generate audio playback."
       );
 
