@@ -163,57 +163,155 @@ async function withTimeout<T>(promise: Promise<T>, timeoutMs: number): Promise<T
   }
 }
 
+const modelCooldownUntil = new Map<string, number>();
+
+function isDailyQuotaError(err: unknown): boolean {
+  const msg = (err as { message?: string })?.message || "";
+  return (
+    msg.includes("RequestsPerDay") ||
+    msg.includes("RESOURCE_EXHAUSTED") && msg.includes("per day")
+  );
+}
+
+function getRetryDelayMs(err: unknown): number {
+  const msg = (err as { message?: string })?.message || "";
+  const match = msg.match(/"retryDelay":"(\d+)s"/);
+  if (match) {
+    return Number(match[1]) * 1000;
+  }
+  return 0;
+}
+
+function isModelOnCooldown(model: string): boolean {
+  const until = modelCooldownUntil.get(model);
+  if (!until) return false;
+  if (Date.now() >= until) {
+    modelCooldownUntil.delete(model);
+    return false;
+  }
+  return true;
+}
+
+function markModelCooldown(model: string, err: unknown) {
+  const status = (err as { status?: number })?.status;
+  if (status === 429) {
+    const delayMs = getRetryDelayMs(err);
+    const cooldownMs = isDailyQuotaError(err) || delayMs > 60_000 ? 10 * 60_000 : 15_000;
+    modelCooldownUntil.set(model, Date.now() + cooldownMs);
+  }
+}
+
 async function generateTranslationWithFallback(
   contents: Parameters<typeof ai.models.generateContent>[0]["contents"],
   systemInstruction: string,
   preferFastLite = false,
 ) {
-  const primaryModel = preferFastLite ? "gemini-3.1-flash-lite" : "gemini-4-hydrogen";
-  const fallbackModel = preferFastLite ? "gemini-4-hydrogen" : "gemini-3.1-flash-lite";
-  const primaryThinking = preferFastLite ? ThinkingLevel.MINIMAL : ThinkingLevel.LOW;
-  const fallbackThinking = preferFastLite ? ThinkingLevel.LOW : ThinkingLevel.MINIMAL;
-  const primaryTimeoutMs = 12000;
+  const candidates: Array<{ model: "gemini-3.1-flash-lite" | "gemini-4-hydrogen"; level: ThinkingLevel; timeoutMs: number }> =
+    preferFastLite
+      ? [
+          { model: "gemini-3.1-flash-lite", level: ThinkingLevel.MINIMAL, timeoutMs: 22000 },
+          { model: "gemini-4-hydrogen", level: ThinkingLevel.LOW, timeoutMs: 25000 },
+          { model: "gemini-3.1-flash-lite", level: ThinkingLevel.MINIMAL, timeoutMs: 25000 },
+        ]
+      : [
+          { model: "gemini-4-hydrogen", level: ThinkingLevel.LOW, timeoutMs: 25000 },
+          { model: "gemini-3.1-flash-lite", level: ThinkingLevel.MINIMAL, timeoutMs: 25000 },
+          { model: "gemini-3.1-flash-lite", level: ThinkingLevel.MINIMAL, timeoutMs: 25000 },
+        ];
 
-  try {
+  let lastErr: unknown;
+  for (let i = 0; i < candidates.length; i++) {
+    const { model, level, timeoutMs } = candidates[i];
+    if (isModelOnCooldown(model)) {
+      continue;
+    }
+
+    try {
+      return await withTimeout(
+        ai.models.generateContent({
+          model,
+          contents,
+          config: {
+            systemInstruction,
+            thinkingConfig: { thinkingLevel: level },
+            responseMimeType: "application/json",
+            responseSchema: translationSchema,
+          },
+        }),
+        timeoutMs,
+      );
+    } catch (err: unknown) {
+      lastErr = err;
+      const status = (err as { status?: number })?.status;
+      const msg = (err as { message?: string })?.message || "";
+      markModelCooldown(model, err);
+
+      const isTransientOrQuota =
+        status === 503 ||
+        status === 504 ||
+        status === 500 ||
+        status === 429 ||
+        msg.includes("UNAVAILABLE") ||
+        msg.includes("high demand") ||
+        msg.includes("timed out") ||
+        msg.includes("RESOURCE_EXHAUSTED");
+
+      if (!isTransientOrQuota) {
+        throw err;
+      }
+
+      if (i < candidates.length - 1) {
+        await new Promise((resolve) => setTimeout(resolve, status === 503 ? 900 : 350));
+      }
+    }
+  }
+
+  // If all candidates were skipped due to cooldown, try gemini-3.1-flash-lite once as a last check
+  if (!lastErr) {
     return await withTimeout(
       ai.models.generateContent({
-        model: primaryModel,
+        model: "gemini-3.1-flash-lite",
         contents,
         config: {
           systemInstruction,
-          thinkingConfig: { thinkingLevel: primaryThinking },
+          thinkingConfig: { thinkingLevel: ThinkingLevel.MINIMAL },
           responseMimeType: "application/json",
           responseSchema: translationSchema,
         },
       }),
-      primaryTimeoutMs,
+      25000,
     );
-  } catch (err: unknown) {
-    const status = (err as { status?: number })?.status;
-    const msg = (err as { message?: string })?.message || "";
-    const shouldFallback =
-      status === 503 ||
-      status === 504 ||
-      status === 500 ||
-      status === 429 ||
-      msg.includes("UNAVAILABLE") ||
-      msg.includes("high demand") ||
-      msg.includes("timed out");
+  }
 
-    if (!shouldFallback) {
-      throw err;
-    }
+  throw lastErr;
+}
 
-    return await ai.models.generateContent({
+async function generateAndParseTranslation(
+  contents: Parameters<typeof ai.models.generateContent>[0]["contents"],
+  systemInstruction: string,
+  emptyError: string,
+  preferFastLite = false,
+): Promise<TranslationResult> {
+  const response = await generateTranslationWithFallback(contents, systemInstruction, preferFastLite);
+  try {
+    return parseJsonSafely<TranslationResult>(response.text, emptyError);
+  } catch {
+    const fallbackModel = isModelOnCooldown("gemini-4-hydrogen")
+      ? "gemini-3.1-flash-lite"
+      : "gemini-4-hydrogen";
+    const fallbackLevel =
+      fallbackModel === "gemini-3.1-flash-lite" ? ThinkingLevel.MINIMAL : ThinkingLevel.LOW;
+    const retryResponse = await ai.models.generateContent({
       model: fallbackModel,
       contents,
       config: {
         systemInstruction,
-        thinkingConfig: { thinkingLevel: fallbackThinking },
+        thinkingConfig: { thinkingLevel: fallbackLevel },
         responseMimeType: "application/json",
         responseSchema: translationSchema,
       },
     });
+    return parseJsonSafely<TranslationResult>(retryResponse.text, emptyError);
   }
 }
 
@@ -262,12 +360,15 @@ function formatApiError(
     };
   }
   if (status === 429 || msg.includes("RESOURCE_EXHAUSTED")) {
+    const isDailyLimit = msg.includes("RequestsPerDay") || msg.includes("per day");
     return {
       status: 429,
       message:
         kind === "tts"
           ? "Voice audio quota temporarily reached. Please wait a moment and try again."
-          : "Translation quota temporarily reached. Please wait a moment and try again.",
+          : isDailyLimit
+            ? "Free-tier daily Gemini API quota reached. Please wait for reset or select a billing-enabled API key in Settings > Secrets."
+            : "Translation rate limit reached. Please wait a few seconds and try again.",
     };
   }
   if (status === 503 || msg.includes("high demand")) {
@@ -342,15 +443,11 @@ async function startServer() {
           : "Auto-detect the source language (Thai, Pa'O, English, or Burmese).";
 
     try {
-      const response = await generateTranslationWithFallback(
+      const parsed = await generateAndParseTranslation(
         `${sourceHint}\n\nTranslate the entire following input completely:\n"""\n${trimmedText}\n"""`,
         getSystemInstruction(targetLang, tone),
-        true,
-      );
-
-      const parsed = parseJsonSafely<TranslationResult>(
-        response.text,
         "Empty response received from translation model.",
+        true,
       );
       if (translationCache.size >= 250) {
         const oldestKey = translationCache.keys().next().value;
@@ -616,11 +713,47 @@ async function startServer() {
   });
 
   if (!IS_PROD) {
+    process.env.DISABLE_HMR ??= "true";
     const { createServer: createViteServer } = await import("vite");
     const vite = await createViteServer({
-      server: { middlewareMode: true },
+      server: {
+        middlewareMode: true,
+        hmr: false,
+        ws: false,
+      },
       appType: "spa",
     });
+
+    if (process.env.DISABLE_HMR === "true") {
+      const viteNoopClient = [
+        "export class ErrorOverlay extends HTMLElement {}",
+        "export function createHotContext() {",
+        "  return { accept() {}, dispose() {}, prune() {}, invalidate() {}, decline() {}, on() {}, off() {}, send() {} };",
+        "}",
+        "export function injectQuery(id) { return id; }",
+        "export function updateStyle(id, content) {",
+        "  if (typeof document === 'undefined') return;",
+        "  let style = document.querySelector(`style[data-vite-dev-id=\"${id}\"]`);",
+        "  if (!style) {",
+        "    style = document.createElement('style');",
+        "    style.setAttribute('type', 'text/css');",
+        "    style.setAttribute('data-vite-dev-id', id);",
+        "    document.head.appendChild(style);",
+        "  }",
+        "  style.textContent = content;",
+        "}",
+        "export function removeStyle(id) {",
+        "  if (typeof document === 'undefined') return;",
+        "  const style = document.querySelector(`style[data-vite-dev-id=\"${id}\"]`);",
+        "  if (style) style.remove();",
+        "}",
+      ].join("\n");
+
+      app.get("/@vite/client", (_req, res) => {
+        res.type("application/javascript").send(viteNoopClient);
+      });
+    }
+
     app.use(vite.middlewares);
   } else {
     const distDir = path.resolve(__dirname, "dist");

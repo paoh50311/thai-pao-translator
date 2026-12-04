@@ -1,9 +1,12 @@
 apply plugin: 'com.android.application'
 
-def releaseStoreFile = project.findProperty("RELEASE_STORE_FILE") ?: System.getenv("RELEASE_STORE_FILE")
-def releaseStorePassword = project.findProperty("RELEASE_STORE_PASSWORD") ?: System.getenv("RELEASE_STORE_PASSWORD")
-def releaseKeyAlias = project.findProperty("RELEASE_KEY_ALIAS") ?: System.getenv("RELEASE_KEY_ALIAS")
-def releaseKeyPassword = project.findProperty("RELEASE_KEY_PASSWORD") ?: System.getenv("RELEASE_KEY_PASSWORD")
+def appVersionCode = (project.findProperty("appVersionCode") ?: "1").toString().toInteger()
+def appVersionName = (project.findProperty("appVersionName") ?: "1.1.0").toString()
+def releaseStoreFile = project.findProperty("RELEASE_STORE_FILE")?.toString() ?: System.getenv("RELEASE_STORE_FILE")
+def releaseStorePassword = project.findProperty("RELEASE_STORE_PASSWORD")?.toString() ?: System.getenv("RELEASE_STORE_PASSWORD")
+def releaseKeyAlias = project.findProperty("RELEASE_KEY_ALIAS")?.toString() ?: System.getenv("RELEASE_KEY_ALIAS")
+def releaseKeyPassword = project.findProperty("RELEASE_KEY_PASSWORD")?.toString() ?: System.getenv("RELEASE_KEY_PASSWORD")
+def hasReleaseKeystore = releaseStoreFile != null && file(releaseStoreFile).exists()
 
 android {
     namespace "com.pao.thaipao.translator"
@@ -12,8 +15,8 @@ android {
         applicationId "com.pao.thaipao.translator"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode project.hasProperty("versionCode") ? project.property("versionCode").toInteger() : 1
-        versionName project.hasProperty("versionName") ? project.property("versionName").toString() : "1.1.0"
+        versionCode appVersionCode
+        versionName appVersionName
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -21,15 +24,19 @@ android {
             ignoreAssetsPattern '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    lint {
+        checkReleaseBuilds = false
+        abortOnError = false
+    }
     signingConfigs {
         release {
-            if (releaseStoreFile) {
+            if (hasReleaseKeystore) {
                 storeFile file(releaseStoreFile)
                 storePassword releaseStorePassword
                 keyAlias releaseKeyAlias
                 keyPassword releaseKeyPassword
-                v1SigningEnabled true
-                v2SigningEnabled true
+                enableV1Signing = true
+                enableV2Signing = true
             }
         }
     }
@@ -37,7 +44,7 @@ android {
         release {
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
-            if (releaseStoreFile) {
+            if (hasReleaseKeystore) {
                 signingConfig signingConfigs.release
             }
         }

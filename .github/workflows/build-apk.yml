@@ -75,12 +75,14 @@ jobs:
           elif [ ! -f "$KEYSTORE_PATH" ]; then
             keytool -genkeypair -v \
               -keystore "$KEYSTORE_PATH" \
+              -storetype PKCS12 \
               -storepass "$RELEASE_STORE_PASSWORD" \
               -alias "$RELEASE_KEY_ALIAS" \
               -keypass "$RELEASE_KEY_PASSWORD" \
               -keyalg RSA -keysize 2048 -validity 10000 \
               -dname "CN=Thai-PaO Translator, OU=Mobile, O=Thai-PaO, L=Taunggyi, S=Shan, C=MM"
           fi
+          keytool -list -keystore "$KEYSTORE_PATH" -storepass "$RELEASE_STORE_PASSWORD" -alias "$RELEASE_KEY_ALIAS" >/dev/null
 
       - name: Build Signed Release APK
         env:
@@ -90,9 +92,9 @@ jobs:
         run: |
           cd android
           chmod +x gradlew
-          ./gradlew assembleRelease --no-daemon \
-            -PversionCode="${{ github.run_number }}" \
-            -PversionName="1.0.${{ github.run_number }}" \
+          ./gradlew assembleRelease --no-daemon --stacktrace \
+            -PappVersionCode="${{ github.run_number }}" \
+            -PappVersionName="1.0.${{ github.run_number }}" \
             -PRELEASE_STORE_FILE="$HOME/.android/thaipao-release.jks" \
             -PRELEASE_STORE_PASSWORD="$RELEASE_STORE_PASSWORD" \
             -PRELEASE_KEY_ALIAS="$RELEASE_KEY_ALIAS" \
@@ -100,6 +102,7 @@ jobs:
 
       - name: Prepare APK filenames
         run: |
+          test -f android/app/build/outputs/apk/release/app-release.apk
           cp android/app/build/outputs/apk/release/app-release.apk Thai-PaO.apk
           cp android/app/build/outputs/apk/release/app-release.apk Thai-PaO-debug.apk
 
