@@ -1,6 +1,14 @@
 import React, { useEffect, useRef, useState } from "react";
-import { Check, Copy, Loader2, Square, Volume2 } from "lucide-react";
+import { Check, Copy, Loader2, MessageCircle, Share2, Square, Volume2 } from "lucide-react";
 import { postApiJson } from "../lib/api";
+import {
+  APP_PUBLIC_URL,
+  canTriggerNativeOrWebShare,
+  copyTextToClipboard,
+  formatTranslationShareText,
+  shareContent,
+  shareViaMessenger,
+} from "../lib/share";
 import { LangCode, TranslationResult } from "../types/translator";
 
 interface TranslationOutputProps {
@@ -19,6 +27,7 @@ export const TranslationOutput: React.FC<TranslationOutputProps> = ({
   onUseExtractedAsSource,
 }) => {
   const [copied, setCopied] = useState(false);
+  const [shareNote, setShareNote] = useState<string | null>(null);
   const [isSpeaking, setIsSpeaking] = useState(false);
   const [isFetchingAudio, setIsFetchingAudio] = useState(false);
   const [ttsError, setTtsError] = useState<string | null>(null);
@@ -26,6 +35,7 @@ export const TranslationOutput: React.FC<TranslationOutputProps> = ({
 
   useEffect(() => {
     setCopied(false);
+    setShareNote(null);
     setTtsError(null);
     if (audioRef.current) {
       audioRef.current.pause();
@@ -44,21 +54,67 @@ export const TranslationOutput: React.FC<TranslationOutputProps> = ({
 
   const handleCopy = async () => {
     if (!result?.translatedText) return;
-    try {
-      await navigator.clipboard.writeText(result.translatedText);
+    const ok = await copyTextToClipboard(result.translatedText);
+    if (ok) {
       setCopied(true);
       window.setTimeout(() => setCopied(false), 1800);
-    } catch {
-      setCopied(false);
+    }
+  };
+
+  const handleShare = async () => {
+    if (!result?.translatedText) return;
+    const text = formatTranslationShareText(
+      result.sourceText,
+      result.translatedText,
+      result.phonetic
+    );
+    const outcome = await shareContent({
+      title: "Thai-PaO Translation",
+      text,
+      url: APP_PUBLIC_URL,
+      dialogTitle: "Share translation",
+    });
+    if (outcome === "copied") {
+      setShareNote("Translation copied to clipboard for sharing.");
+      window.setTimeout(() => setShareNote(null), 2600);
+    }
+  };
+
+  const handleMessengerClick = async (e: React.MouseEvent<HTMLAnchorElement>) => {
+    if (!result?.translatedText) {
+      e.preventDefault();
+      return;
+    }
+    if (canTriggerNativeOrWebShare()) {
+      e.preventDefault();
+    }
+    const text = formatTranslationShareText(
+      result.sourceText,
+      result.translatedText,
+      result.phonetic
+    );
+    const outcome = await shareViaMessenger({
+      title: "Thai-PaO Translation",
+      text,
+      url: APP_PUBLIC_URL,
+    });
+    if (outcome === "copied") {
+      setShareNote("Copied translation — paste in Facebook Messenger.");
+      window.setTimeout(() => setShareNote(null), 3200);
     }
   };
 
   const handleToggleSpeak = async () => {
     if (!result?.translatedText) return;
 
-    if (isSpeaking && audioRef.current) {
-      audioRef.current.pause();
-      audioRef.current.currentTime = 0;
+    if (isSpeaking) {
+      if (audioRef.current) {
+        audioRef.current.pause();
+        audioRef.current.currentTime = 0;
+      }
+      if (typeof window !== "undefined" && "speechSynthesis" in window) {
+        window.speechSynthesis.cancel();
+      }
       setIsSpeaking(false);
       return;
     }
@@ -82,11 +138,29 @@ export const TranslationOutput: React.FC<TranslationOutputProps> = ({
       audio.onended = () => setIsSpeaking(false);
       audio.onerror = () => {
         setIsSpeaking(false);
-        setTtsError("Audio playback failed in this browser.");
+        setTtsError("Audio playback failed in this device.");
       };
       await audio.play();
       setIsSpeaking(true);
     } catch (err) {
+      if (typeof window !== "undefined" && "speechSynthesis" in window && targetLang === "th") {
+        try {
+          window.speechSynthesis.cancel();
+          const utterance = new SpeechSynthesisUtterance(result.translatedText);
+          utterance.lang = "th-TH";
+          utterance.rate = 0.92;
+          utterance.onend = () => setIsSpeaking(false);
+          utterance.onerror = () => {
+            setIsSpeaking(false);
+            setTtsError("Speech playback is temporarily unavailable.");
+          };
+          window.speechSynthesis.speak(utterance);
+          setIsSpeaking(true);
+          return;
+        } catch {
+          // Fall through to error message
+        }
+      }
       const msg = err instanceof Error ? err.message : "Speech playback failed.";
       setTtsError(msg);
       setIsSpeaking(false);
@@ -100,7 +174,7 @@ export const TranslationOutput: React.FC<TranslationOutputProps> = ({
   return (
     <div className="bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 flex flex-col justify-between h-full min-h-[340px]">
       <div className="space-y-4">
-        <div className="flex items-center justify-between gap-4 pb-3 border-b border-slate-100">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pb-3 border-b border-slate-100">
           <div className="flex items-center gap-2 text-xs font-medium text-slate-600">
             <span className="text-slate-900 font-semibold">{targetLabel}</span>
             {result?.detectedLanguage && (
@@ -112,7 +186,7 @@ export const TranslationOutput: React.FC<TranslationOutputProps> = ({
           </div>
 
           {result && !isLoading && (
-            <div className="flex items-center gap-2 shrink-0">
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
               <button
                 type="button"
                 onClick={handleToggleSpeak}
@@ -146,6 +220,27 @@ export const TranslationOutput: React.FC<TranslationOutputProps> = ({
                   </>
                 )}
               </button>
+
+              <button
+                type="button"
+                onClick={handleShare}
+                className="min-h-[40px] px-3 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-medium transition-colors whitespace-nowrap shrink-0 flex items-center gap-1.5 focus-visible:outline-2 focus-visible:outline-teal-700"
+              >
+                <Share2 className="w-3.5 h-3.5" />
+                <span>Share</span>
+              </button>
+
+              <a
+                href="https://www.messenger.com/"
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={handleMessengerClick}
+                aria-label="Share translation via Facebook Messenger"
+                className="min-h-[40px] px-3 py-1.5 rounded-lg border border-blue-200 bg-blue-50/70 hover:bg-blue-100/70 text-blue-800 text-xs font-medium transition-colors whitespace-nowrap shrink-0 flex items-center gap-1.5 focus-visible:outline-2 focus-visible:outline-teal-700"
+              >
+                <MessageCircle className="w-3.5 h-3.5" />
+                <span>Messenger</span>
+              </a>
             </div>
           )}
         </div>
@@ -204,6 +299,12 @@ export const TranslationOutput: React.FC<TranslationOutputProps> = ({
                 </p>
               )}
             </div>
+
+            {shareNote && (
+              <p className="text-xs text-teal-800 bg-teal-50 border border-teal-200 rounded-lg px-3 py-2">
+                {shareNote}
+              </p>
+            )}
 
             {ttsError && (
               <p className="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">

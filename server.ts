@@ -110,15 +110,24 @@ function getSystemInstruction(targetLang: "th" | "pao", tone: string = "natural"
         : "Use a natural, clear, widely understood register suitable for daily communication.";
 
   return [
-    `You are an expert bilingual linguist specializing in Thai (ภาษาไทย) and Pa'O (ပအိုဝ်ႏ, the Karenic language spoken in Shan State, Myanmar and Northern Thailand).`,
-    `Translate the user's input accurately into ${targetName}.`,
+    `You are an expert bilingual linguist specializing in Thai (ภาษาไทย) and Pa'O (ပအိုဝ်ႏ, the Karenic language spoken in Shan State, Myanmar and Northern Thailand), as well as Burmese and English.`,
+    `Translate EVERY sentence and phrase in the user's input completely and accurately into ${targetName}. Never skip, truncate, or refuse ordinary questions, slang, idioms, or emotional messages.`,
     toneInstruction,
-    `CRITICAL ORTHOGRAPHY & INPUT RULES:`,
-    `- Recognize both formal Taunggyi Pa'O Unicode orthography (with tone marks U+108F 'ႏ' and U+1086 'ꩻ') AND casual/mobile-keyboard Pa'O spellings (for example: အွီး for အွီႏ 'delicious', စွဉ်း for စွဉ်ႏ, ငါး for ငါႏ 'very', လွုမ်ꩻ 'only').`,
-    `- When translating into Pa'O, write authentic Pa'O using standard Myanmar-Unicode Pa'O script (including proper Pa'O tone marks such as 'ႏ', 'ꩻ', 'း', '့', e.g., မင်္ဂလာႏဒျာႏဩ, ကေꩻဇူꩻတင်ႏငါႏဩ, နာꩻအဝ်ႏဟဝ်နေဟောင်း). Do NOT substitute Burmese words where distinct Pa'O vocabulary exists.`,
-    `- When translating into Thai, write natural, idiomatic Thai script matching the requested tone.`,
+    `COMPREHENSIVE PA'O VOCABULARY & GRAMMAR REFERENCE:`,
+    `- Pronouns & Family: ခွေ / ခွေသွဉ်း = I / me (ฉัน/ผม); နာꩻ = you (คุณ/เธอ); နီ = we (เรา); ဝွေꩻ = he/she/they (เขา); ဝေး = older sibling / respectful address (พี่); ဝေးခို = older brother; ဝေးမူႏ / ဝေးမူး = older sister; ဖူး = younger sibling (น้อง); ဖူးမူႏ / ဖူးမူး / ဝေးဖူးမူး = Miss / young lady / dear sister (น้องสาว/คุณผู้หญิง); မွိုး = mother (แม่); ဖါ = father (พ่อ); သွꩻ = friend (เพื่อน).`,
+    `- Love & Feelings: ရက် (rak) = love (Thai: รัก — NEVER translate ရက် as well-being or สบายดี!); သꩻရေꩻ = happy/glad (ดีใจ); ပျောႏ = happy/fun (มีความสุข/สนุก); သꩻလျား = angry (โกรธ); သꩻတဟဝ်တဝ်း = sad/upset (เสียใจ); မဉ် / မဲဉ် = want to (อยาก); လိုႏ = need/want (ต้องการ); ငမ်း = afraid (กลัว).`,
+    `- Health & State: ဟဝ် / အဝ်ႏဟဝ် = good, fine, well (ดี/สบายดี); ဆာ = sick/hurt (ป่วย/เจ็บ); ရွိုး = tired (เหนื่อย); ဟို့ꩻခိုး = hungry (หิว); ဟို့ꩻခိုးထီ = thirsty (หิวน้ำ).`,
+    `- Daily Verbs: လွေꩻ = go (ไป); လွဉ် = come (มา); သဲင်ꩻ = return home (กลับ); အုံ = stay/live/sit (อยู่/นั่ง); အံႏ = eat (กิน); အွꩻ = drink (ดื่ม); ဗေင်ႏ = sleep (นอน); ထွိုင်ႏ = wake up/stand (ตื่น); မာꩻ = do/work (ทำ); ထာꩻမာꩻ = job/work (งาน); ဖြေꩻ = buy (ซื้อ); စာ = sell (ขาย); ဖေႏ = give (ให้); ထူႏ = take (เอา); လꩻ (or လ.) = get/receive/can (ได้/ได้รับ); သေ = know (รู้); သေနာႏ = understand (เข้าใจ); ထီႏ = see (เห็น); ဟွုန် = hear (ได้ยิน); ဒေါ့ꩻ = speak/say (พูด); တဲမ်း = write (เขียน); ဟော်ꩻ = read (อ่าน); ပသာ = send (ส่ง); ထွား = look/watch (ดู).`,
+    `- Questions & Grammar: တမုဲင်ꩻ / မုဲင်ꩻ = what (อะไร); ပါꩻမုဲင်ꩻ = who (ใคร); မုဲင်ꩻကို / အဝ်ႏမုဲင်ꩻ = where (ที่ไหน); မုဲင်ꩻခါ = when (เมื่อไหร่); ပွိုးတမုဲင်ꩻ / ကွပ်တမုဲင်ꩻ = why (ทำไม); နုဲင်းမုဲင်ꩻ = how (ยังไง); ခွိုင်းမုဲင်ꩻ = how much/many (เท่าไหร่); နေဟောင်း / ဟောင်း / နဲ့ = yes/no question marker (ไหม/เหรอ); တဝ်း / မွေးတဝ်း = not/isn't (ไม่/ไม่ใช่); ဒွိုန်း = not yet (ยัง); လဲဉ်း = already (แล้ว); အီႏ = will (จะ); အဝ်ႏ = is/am/are/currently (กำลัง/อยู่/มี).`,
+    `- Time & Days: ဟန်ႏနီꩻ = today (วันนี้); မွူးရဝ်ꩻ = tomorrow (พรุ่งนี้); မဟာ = yesterday (เมื่อวาน); ယိုခါ = now (ตอนนี้); ဟန်ႏဟာ = tonight/this evening (คืนนี้/เย็นนี้); မွူးရဝ်ꩻခိုႏ = tomorrow morning (พรุ่งนี้เช้า).`,
+    `- Particles & Modifiers: ဒျာႏ (or ဒုား / ဒျား) = indeed/focus particle; ကွို့ꩻ (or ကွို့.) / လွုမ်ꩻ = only/just (แค่/เพียงแค่/เท่านั้น); ငါႏ (or ငါး) / မွေးစွဉ်ႏထာꩻ (or မွေးစွဉ်းထာꩻ) / တန် = very/really (มาก/มากๆ); အွီႏ / အွီး = delicious (อร่อย); တောင်ꩻပြန်ႏ = sorry/excuse me (ขอโทษ); ကေꩻဇူꩻတင်ႏ = thank you (ขอบคุณ).`,
+    `CRITICAL ORTHOGRAPHY & AUTO-DETECTION RULES:`,
+    `- Always auto-detect the actual input language (Pa'O, Thai, Burmese, English, Shan, or mixed language) even if the user did not switch the UI source language toggle, and translate everything accurately into ${targetName}.`,
+    `- Recognize both formal Taunggyi Pa'O Unicode orthography (tone marks U+108F 'ႏ', U+1086 'ꩻ') AND casual, Burmese-influenced, or Zawgyi-keyboard Pa'O spellings (e.g., ရက်နေဟောင်းဝေးဖူးမူး, လ.ဒုားကွို့.၁၃၅ဝဝဒုား, အွီးမွေးစွဉ်းထာꩻဩ). Analyze every syllable phonetically and contextually.`,
+    `- When translating into Pa'O, write authentic Pa'O using standard Myanmar-Unicode Pa'O script (including proper Pa'O tone marks 'ႏ', 'ꩻ', 'း', '့', e.g., မင်္ဂလာႏဒျာႏဩ, ကေꩻဇူꩻတင်ႏငါႏဩ, နာꩻအဝ်ႏဟဝ်နေဟောင်း). Do NOT substitute Burmese words where distinct Pa'O vocabulary exists.`,
+    `- When translating into Thai, write natural, idiomatic Thai script strictly matching the requested tone.`,
     `- Provide a clear, readable romanized phonetic pronunciation for the translated output.`,
-    `- Provide up to 6 concise items in wordBreakdown showing key words or expressions from the translation.`,
+    `- Provide up to 8 concise items in wordBreakdown showing key words or expressions from the translation.`,
     `- Keep culturalNote concise (1–2 sentences max) with practical usage or dialect guidance.`,
   ].join("\n");
 }
@@ -170,7 +179,7 @@ async function generateTranslationWithFallback(
           responseSchema: translationSchema,
         },
       }),
-      18000,
+      10000,
     );
   } catch (err: unknown) {
     const status = (err as { status?: number })?.status;
@@ -193,7 +202,7 @@ async function generateTranslationWithFallback(
       contents,
       config: {
         systemInstruction,
-        thinkingConfig: { thinkingLevel: ThinkingLevel.MINIMAL },
+        thinkingConfig: { thinkingLevel: ThinkingLevel.MEDIUM },
         responseMimeType: "application/json",
         responseSchema: translationSchema,
       },
@@ -301,14 +310,14 @@ async function startServer() {
 
     const sourceHint =
       sourceLang === "th"
-        ? "Source language is Thai."
+        ? "Expected source hint: Thai (if the actual input is Pa'O, Burmese, English, or mixed text, auto-detect its true language and still translate it completely into the target language)."
         : sourceLang === "pao"
-          ? "Source language is Pa'O."
+          ? "Expected source hint: Pa'O (if the actual input is Thai, Burmese, English, or mixed text, auto-detect its true language and still translate it completely into the target language)."
           : "Auto-detect the source language (Thai, Pa'O, English, or Burmese).";
 
     try {
       const response = await generateTranslationWithFallback(
-        `${sourceHint}\n\nTranslate the following text:\n"""\n${text.trim()}\n"""`,
+        `${sourceHint}\n\nTranslate the entire following input completely:\n"""\n${text.trim()}\n"""`,
         getSystemInstruction(targetLang, tone),
       );
 
@@ -396,10 +405,32 @@ async function startServer() {
           : "Transcribe the spoken audio accurately in its original language (Thai, Pa'O, Burmese, or English). Output only the transcribed text with no extra commentary.";
 
     try {
-      const transcribeResp = await withRetry(() =>
-        ai.models.generateContent({
-          model: "gemini-3.5-transcribe",
-          contents: {
+      let transcript = "";
+      try {
+        const transcribeResp = await withRetry(() =>
+          ai.models.generateContent({
+            model: "gemini-3.5-transcribe",
+            contents: {
+              parts: [
+                {
+                  inlineData: {
+                    mimeType,
+                    data: cleanBase64,
+                  },
+                },
+                { text: transcribeHint },
+              ],
+            },
+          }),
+        );
+        transcript = (transcribeResp.text ?? "").trim();
+      } catch {
+        transcript = "";
+      }
+
+      if (!transcript) {
+        const directAudioResp = await generateTranslationWithFallback(
+          {
             parts: [
               {
                 inlineData: {
@@ -407,22 +438,30 @@ async function startServer() {
                   data: cleanBase64,
                 },
               },
-              { text: transcribeHint },
+              {
+                text: `Listen carefully to this spoken audio (which may be Thai, Pa'O, Burmese, or English). Transcribe the exact spoken words into sourceText, detect the spoken language, and translate it completely into ${targetLang === "pao" ? "Pa'O" : "Thai"}.`,
+              },
             ],
           },
-        }),
-      );
+          getSystemInstruction(targetLang, tone),
+        );
 
-      const transcript = (transcribeResp.text ?? "").trim();
-      if (!transcript) {
-        res.status(422).json({
-          error: "No speech was detected in the recording. Please speak closer to your microphone and try again.",
-        });
+        const directParsed = parseJsonSafely<TranslationResult>(
+          directAudioResp.text,
+          "No speech was detected in the recording. Please speak closer to your microphone and try again.",
+        );
+        if (!directParsed.translatedText?.trim()) {
+          res.status(422).json({
+            error: "No speech was detected in the recording. Please speak closer to your microphone and try again.",
+          });
+          return;
+        }
+        res.json(directParsed);
         return;
       }
 
       const translateResp = await generateTranslationWithFallback(
-        `Transcribed speech (${sourceLang === "auto" ? "auto-detected" : sourceLang}):\n"""\n${transcript}\n"""\nTranslate this transcribed speech accurately.`,
+        `Transcribed speech (${sourceLang === "auto" ? "auto-detected" : sourceLang}):\n"""\n${transcript}\n"""\nTranslate this transcribed speech completely and accurately.`,
         getSystemInstruction(targetLang, tone),
       );
 
