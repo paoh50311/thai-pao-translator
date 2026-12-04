@@ -44,7 +44,9 @@ jobs:
       - name: Build web assets for APK
         env:
           VITE_API_BASE_URL: ${{ vars.APP_API_URL || 'https://thai-pao.ai.studio' }}
-        run: npm run build
+        run: |
+          npm run build
+          rm -rf dist/assets/aistudio
 
       - name: Ensure Android project exists
         run: |
@@ -54,6 +56,16 @@ jobs:
 
       - name: Sync web assets to Android
         run: npx cap sync android
+
+      - name: Cache Gradle wrapper and dependencies
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ hashFiles('android/gradle/wrapper/gradle-wrapper.properties', 'android/build.gradle', 'android/app/build.gradle', 'android/variables.gradle', 'package.json') }}
+          restore-keys: |
+            gradle-${{ runner.os }}-
 
       - name: Restore Android release signing keystore
         uses: actions/cache@v4
@@ -92,13 +104,19 @@ jobs:
         run: |
           cd android
           chmod +x gradlew
-          ./gradlew assembleRelease --no-daemon --stacktrace \
-            -PappVersionCode="${{ github.run_number }}" \
-            -PappVersionName="1.0.${{ github.run_number }}" \
-            -PRELEASE_STORE_FILE="$HOME/.android/thaipao-release.jks" \
-            -PRELEASE_STORE_PASSWORD="$RELEASE_STORE_PASSWORD" \
-            -PRELEASE_KEY_ALIAS="$RELEASE_KEY_ALIAS" \
-            -PRELEASE_KEY_PASSWORD="$RELEASE_KEY_PASSWORD"
+          run_gradle() {
+            ./gradlew assembleRelease --no-daemon --console=plain --stacktrace \
+              -PappVersionCode="${{ github.run_number }}" \
+              -PappVersionName="1.0.${{ github.run_number }}" \
+              -PRELEASE_STORE_FILE="$HOME/.android/thaipao-release.jks" \
+              -PRELEASE_STORE_PASSWORD="$RELEASE_STORE_PASSWORD" \
+              -PRELEASE_KEY_ALIAS="$RELEASE_KEY_ALIAS" \
+              -PRELEASE_KEY_PASSWORD="$RELEASE_KEY_PASSWORD"
+          }
+          if ! run_gradle; then
+            echo "::warning::First Gradle assembleRelease attempt failed; retrying once..."
+            run_gradle
+          fi
 
       - name: Prepare APK filenames
         run: |
