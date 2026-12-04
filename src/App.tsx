@@ -1,22 +1,34 @@
 import React, { useEffect, useRef, useState } from "react";
 import {
+  ArrowLeft,
   ArrowLeftRight,
+  BookMarked,
+  BookOpen,
   Camera,
   Check,
+  Clock,
   Copy,
   Download,
   Eraser,
   Loader2,
   Mail,
+  Menu,
   MessageCircle,
   Mic,
+  Monitor,
+  Moon,
   Share2,
+  Smartphone,
+  Sun,
   Trash2,
   Type as TypeIcon,
+  X,
 } from "lucide-react";
 import { ImageCapturePanel } from "./components/ImageCapturePanel";
 import { TranslationOutput } from "./components/TranslationOutput";
 import { VoiceInputPanel } from "./components/VoiceInputPanel";
+import { usePWAInstall } from "./hooks/usePWAInstall";
+import { ThemeMode, useTheme } from "./hooks/useTheme";
 import { postApiJson } from "./lib/api";
 import {
   APK_DOWNLOAD_URL,
@@ -39,7 +51,13 @@ import {
 
 const HISTORY_STORAGE_KEY = "thaipao_history_v1";
 
-const MODE_TABS: { id: InputMode; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
+type AppSection = "translator" | "phrasebook" | "history" | "script" | "share";
+
+const MODE_TABS: {
+  id: InputMode;
+  label: string;
+  icon: React.ComponentType<{ className?: string }>;
+}[] = [
   { id: "text", label: "Text", icon: TypeIcon },
   { id: "image", label: "Image", icon: Camera },
   { id: "voice", label: "Voice", icon: Mic },
@@ -47,7 +65,20 @@ const MODE_TABS: { id: InputMode; label: string; icon: React.ComponentType<{ cla
 
 const PHRASE_CATEGORIES = ["All", "Greetings", "Market & Food", "Travel", "Courtesy"] as const;
 
+const THEME_OPTIONS: {
+  id: ThemeMode;
+  label: string;
+  icon: React.ComponentType<{ className?: string }>;
+}[] = [
+  { id: "light", label: "Light Mode", icon: Sun },
+  { id: "dark", label: "Dark Mode", icon: Moon },
+  { id: "system", label: "System Default", icon: Monitor },
+];
+
 export default function App() {
+  const [activeSection, setActiveSection] = useState<AppSection>("translator");
+  const [isMenuOpen, setIsMenuOpen] = useState(false);
+
   const [mode, setMode] = useState<InputMode>("text");
   const [sourceLang, setSourceLang] = useState<LangCode>("th");
   const [targetLang, setTargetLang] = useState<LangCode>("pao");
@@ -60,6 +91,10 @@ export default function App() {
   const [shareFeedback, setShareFeedback] = useState<string | null>(null);
   const [apkCopied, setApkCopied] = useState(false);
   const [emailCopied, setEmailCopied] = useState(false);
+  const [showIOSInstallGuide, setShowIOSInstallGuide] = useState(false);
+
+  const { theme, setTheme } = useTheme();
+  const { isInstallable, isInstalled, isIOS, install: installPWA } = usePWAInstall();
 
   const [phraseFilter, setPhraseFilter] = useState<(typeof PHRASE_CATEGORIES)[number]>("All");
   const [history, setHistory] = useState<HistoryItem[]>(() => {
@@ -189,7 +224,7 @@ export default function App() {
         "Voice translation failed."
       );
       setResult(typed);
-      recordHistory("voice", typed, sourceLang, tgtLangOrFallback(targetLang), tone);
+      recordHistory("voice", typed, sourceLang, targetLang === "th" ? "th" : "pao", tone);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Unable to translate voice recording.");
     } finally {
@@ -197,12 +232,9 @@ export default function App() {
     }
   };
 
-  function tgtLangOrFallback(lang: LangCode): LangCode {
-    return lang === "th" ? "th" : "pao";
-  }
-
   const handleSelectPhrase = (phrase: PhraseEntry) => {
     const inputVal = sourceLang === "th" ? phrase.thai : phrase.pao;
+    setActiveSection("translator");
     setMode("text");
     setSourceText(inputVal);
     setError(null);
@@ -211,6 +243,7 @@ export default function App() {
   };
 
   const handleUseExtractedAsSource = (extractedText: string) => {
+    setActiveSection("translator");
     setMode("text");
     setSourceText(extractedText);
     requestAnimationFrame(() => {
@@ -219,6 +252,7 @@ export default function App() {
   };
 
   const handleRestoreHistory = (item: HistoryItem) => {
+    setActiveSection("translator");
     setSourceLang(item.sourceLang);
     setTargetLang(item.targetLang);
     setTone(item.tone);
@@ -275,6 +309,12 @@ export default function App() {
     }
   };
 
+  const navigateSection = (section: AppSection) => {
+    setActiveSection(section);
+    setIsMenuOpen(false);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
   const quickSamples =
     sourceLang === "th"
       ? [
@@ -295,230 +335,330 @@ export default function App() {
       ? PHRASEBOOK_ENTRIES
       : PHRASEBOOK_ENTRIES.filter((item) => item.category === phraseFilter);
 
-  const sourceLabel = sourceLang === "th" ? "Thai · ภาษาไทย" : "Pa'O · ပအိုဝ်ႏ";
-  const targetLabel = targetLang === "pao" ? "Pa'O · ပအိုဝ်ႏ" : "Thai · ภาษาไทย";
+  const sourceLabel = sourceLang === "th" ? "Thai · ไทย" : "Pa'O · ပအိုဝ်ႏ";
+  const targetLabel = targetLang === "pao" ? "Pa'O · ပအိုဝ်ႏ" : "Thai · ไทย";
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#F6F8F9] text-slate-900">
-      <header className="sticky top-0 z-30 h-14 bg-white/95 backdrop-blur-md border-b border-slate-200">
-        <div className="max-w-6xl mx-auto h-full px-4 sm:px-6 flex items-center justify-between gap-8">
-          <a
-            href="#translator"
-            className="text-lg font-bold tracking-tight text-slate-900 whitespace-nowrap shrink-0 font-display"
-          >
-            Thai-PaO
-          </a>
+    <div className="min-h-screen flex flex-col bg-[#F6F8F9] dark:bg-slate-950 text-slate-900 dark:text-slate-100 transition-colors">
+      <header className="sticky top-0 z-30 h-13 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-b border-slate-200 dark:border-slate-800">
+        <div className="max-w-lg mx-auto h-full px-3 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 min-w-0">
+            <button
+              type="button"
+              onClick={() => setIsMenuOpen(true)}
+              aria-label="Open menu"
+              className="min-h-[40px] min-w-[40px] rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-100 flex items-center justify-center transition-colors shrink-0 focus-visible:outline-2 focus-visible:outline-teal-700"
+            >
+              <Menu className="w-5 h-5" />
+            </button>
 
-          <nav className="hidden md:flex items-center gap-6 text-sm font-medium text-slate-600">
-            <a
-              href="#translator"
-              className="hover:text-slate-900 hover:underline underline-offset-4 transition-colors whitespace-nowrap shrink-0"
+            <button
+              type="button"
+              onClick={() => navigateSection("translator")}
+              className="text-left whitespace-nowrap shrink-0"
             >
-              Translator
-            </a>
-            <a
-              href="#phrasebook"
-              className="hover:text-slate-900 hover:underline underline-offset-4 transition-colors whitespace-nowrap shrink-0"
-            >
-              Phrasebook
-            </a>
-            <a
-              href="#history"
-              className="hover:text-slate-900 hover:underline underline-offset-4 transition-colors whitespace-nowrap shrink-0"
-            >
-              History
-            </a>
-            <a
-              href="#script-guide"
-              className="hover:text-slate-900 hover:underline underline-offset-4 transition-colors whitespace-nowrap shrink-0"
-            >
-              Script Guide
-            </a>
-          </nav>
+              <span className="text-base font-bold tracking-tight text-slate-900 dark:text-white font-display">
+                Thai-PaO
+              </span>
+            </button>
+          </div>
 
-          <button
-            type="button"
-            onClick={() => {
-              setMode("voice");
-              window.scrollTo({ top: 0, behavior: "smooth" });
-            }}
-            className="min-h-[40px] px-4 py-2 rounded-lg bg-teal-700 hover:bg-teal-800 text-white text-xs sm:text-sm font-medium transition-colors whitespace-nowrap shrink-0 flex items-center gap-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
-          >
-            <Mic className="w-3.5 h-3.5" />
-            <span>Voice Translate</span>
-          </button>
+          <div className="flex items-center gap-1.5 shrink-0">
+            <button
+              type="button"
+              onClick={() => {
+                setActiveSection("translator");
+                setMode("voice");
+                window.scrollTo({ top: 0, behavior: "smooth" });
+              }}
+              className="min-h-[38px] px-3 py-1.5 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs font-semibold transition-colors whitespace-nowrap shrink-0 flex items-center gap-1.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
+            >
+              <Mic className="w-3.5 h-3.5" />
+              <span>Voice</span>
+            </button>
+          </div>
         </div>
       </header>
 
-      <main className="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 py-8 sm:py-10 space-y-12">
-        <section id="translator" className="space-y-6">
-          <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
-            <div className="space-y-1.5 max-w-2xl">
-              <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 text-balance">
-                Thai &amp; Pa&apos;O Language Translator
-              </h1>
-              <p className="text-sm text-slate-600 leading-relaxed">
-                Translate seamlessly between Thai (ภาษาไทย) and Pa&apos;O (ပအိုဝ်ႏ) via text, camera photos, or spoken voice.
-              </p>
+      {isMenuOpen && (
+        <div
+          className="fixed inset-0 z-50 flex"
+          role="dialog"
+          aria-modal="true"
+          aria-label="App Menu"
+        >
+          <div
+            className="fixed inset-0 bg-slate-950/50 backdrop-blur-[1px]"
+            onClick={() => setIsMenuOpen(false)}
+          />
+          <aside className="relative z-10 w-[84%] max-w-xs h-full bg-white dark:bg-slate-900 border-r border-slate-200 dark:border-slate-800 flex flex-col justify-between overflow-y-auto shadow-xl">
+            <div className="p-4 space-y-5">
+              <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
+                <div>
+                  <h2 className="text-base font-bold text-slate-900 dark:text-white font-display">
+                    Thai-PaO Menu
+                  </h2>
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                    ไทย ↔ ပအိုဝ်ႏ Translator
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setIsMenuOpen(false)}
+                  aria-label="Close menu"
+                  className="min-h-[38px] min-w-[38px] rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 flex items-center justify-center"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              <div className="space-y-1.5">
+                <p className="px-1 text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                  Navigation
+                </p>
+                <nav className="space-y-1">
+                  {(
+                    [
+                      { id: "translator", label: "Translator", icon: TypeIcon },
+                      { id: "phrasebook", label: "Essential Phrasebook", icon: BookOpen },
+                      {
+                        id: "history",
+                        label: `Recent History (${history.length})`,
+                        icon: Clock,
+                      },
+                      { id: "script", label: "Script Guide", icon: BookMarked },
+                      { id: "share", label: "Download, Share & Contact", icon: Share2 },
+                    ] as const
+                  ).map((item) => {
+                    const Icon = item.icon;
+                    const active = activeSection === item.id;
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        onClick={() => navigateSection(item.id)}
+                        className={`w-full min-h-[42px] px-3 py-2 rounded-xl text-sm font-medium flex items-center gap-2.5 transition-colors whitespace-nowrap ${
+                          active
+                            ? "bg-teal-50 dark:bg-teal-950/60 text-teal-800 dark:text-teal-300 border border-teal-200/80 dark:border-teal-800/70"
+                            : "text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800"
+                        }`}
+                      >
+                        <Icon className="w-4 h-4 shrink-0" />
+                        <span className="truncate">{item.label}</span>
+                      </button>
+                    );
+                  })}
+                </nav>
+              </div>
+
+              <div className="space-y-2 pt-3 border-t border-slate-100 dark:border-slate-800">
+                <p className="px-1 text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                  Theme / Appearance
+                </p>
+                <div className="space-y-1">
+                  {THEME_OPTIONS.map((opt) => {
+                    const Icon = opt.icon;
+                    const active = theme === opt.id;
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => setTheme(opt.id)}
+                        className={`w-full min-h-[40px] px-3 py-2 rounded-xl text-xs sm:text-sm font-medium flex items-center justify-between transition-colors ${
+                          active
+                            ? "bg-slate-900 dark:bg-teal-700 text-white"
+                            : "bg-slate-50 dark:bg-slate-800/70 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800"
+                        }`}
+                      >
+                        <span className="flex items-center gap-2.5">
+                          <Icon className="w-4 h-4 shrink-0" />
+                          <span>{opt.label}</span>
+                        </span>
+                        {active && <Check className="w-4 h-4 shrink-0" />}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2 self-start md:self-auto">
+            <div className="p-4 border-t border-slate-100 dark:border-slate-800 space-y-2">
               <a
                 href={APK_DOWNLOAD_URL}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="min-h-[40px] px-3.5 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-800 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 flex items-center gap-1.5 focus-visible:outline-2 focus-visible:outline-teal-700"
+                className="w-full min-h-[42px] px-3 py-2 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs font-semibold flex items-center justify-center gap-2 transition-colors whitespace-nowrap"
               >
-                <Download className="w-3.5 h-3.5 text-teal-700" />
-                <span>Download APK</span>
+                <Download className="w-4 h-4" />
+                <span>Download Android APK</span>
               </a>
-
-              <div className="flex items-center gap-1 p-1 bg-slate-200/70 rounded-xl">
-                {(["polite", "natural", "casual"] as ToneMode[]).map((t) => (
-                  <button
-                    key={t}
-                    type="button"
-                    onClick={() => setTone(t)}
-                    className={`min-h-[36px] px-3 py-1.5 rounded-lg text-xs font-medium capitalize transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-teal-700 ${
-                      tone === t
-                        ? "bg-white text-slate-900 shadow-sm"
-                        : "text-slate-600 hover:text-slate-900"
-                    }`}
-                  >
-                    {t}
-                  </button>
-                ))}
-              </div>
-            </div>
-          </div>
-
-          <div className="bg-white border border-slate-200 rounded-2xl p-3 sm:p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-            <div className="flex items-center justify-between sm:justify-start gap-2 sm:gap-3">
-              <div className="px-3 py-2 rounded-lg bg-slate-50 border border-slate-200 text-sm font-semibold text-slate-900 whitespace-nowrap shrink-0">
-                {sourceLabel}
-              </div>
-
-              <button
-                type="button"
-                onClick={handleSwapLanguages}
-                aria-label="Swap source and target languages"
-                className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-teal-700 transition-colors shrink-0 focus-visible:outline-2 focus-visible:outline-teal-700"
+              <a
+                href={`mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent("Thai-PaO Translator")}`}
+                className="block text-center text-[11px] font-mono-tabular text-slate-500 dark:text-slate-400 hover:text-teal-700 dark:hover:text-teal-400 truncate"
               >
-                <ArrowLeftRight className="w-4 h-4" />
-              </button>
+                {CONTACT_EMAIL}
+              </a>
+            </div>
+          </aside>
+        </div>
+      )}
 
-              <div className="px-3 py-2 rounded-lg bg-teal-50/70 border border-teal-200 text-sm font-semibold text-teal-900 whitespace-nowrap shrink-0">
-                {targetLabel}
+      <main className="flex-1 w-full max-w-lg mx-auto px-3 py-3 space-y-3">
+        {activeSection === "translator" && (
+          <section id="translator" className="space-y-3">
+            <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-2.5 space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex-1 min-w-0 px-2.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs sm:text-sm font-semibold text-slate-900 dark:text-slate-100 text-center truncate">
+                  {sourceLabel}
+                </div>
+
+                <button
+                  type="button"
+                  onClick={handleSwapLanguages}
+                  aria-label="Swap source and target languages"
+                  className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-teal-700 dark:text-teal-400 transition-colors shrink-0 focus-visible:outline-2 focus-visible:outline-teal-700"
+                >
+                  <ArrowLeftRight className="w-4 h-4" />
+                </button>
+
+                <div className="flex-1 min-w-0 px-2.5 py-2 rounded-xl bg-teal-50/70 dark:bg-teal-950/60 border border-teal-200 dark:border-teal-800 text-xs sm:text-sm font-semibold text-teal-900 dark:text-teal-200 text-center truncate">
+                  {targetLabel}
+                </div>
+              </div>
+
+              <div className="flex items-center justify-between gap-2">
+                <div
+                  role="tablist"
+                  aria-label="Translation input mode"
+                  className="grid grid-cols-3 flex-1 items-center gap-1 p-1 bg-slate-100 dark:bg-slate-800 rounded-xl"
+                >
+                  {MODE_TABS.map((tab) => {
+                    const Icon = tab.icon;
+                    const active = mode === tab.id;
+                    return (
+                      <button
+                        key={tab.id}
+                        type="button"
+                        role="tab"
+                        aria-selected={active}
+                        onClick={() => {
+                          setMode(tab.id);
+                          setError(null);
+                        }}
+                        className={`min-h-[36px] px-2 py-1.5 rounded-lg text-xs font-medium transition-colors whitespace-nowrap shrink-0 flex items-center justify-center gap-1.5 focus-visible:outline-2 focus-visible:outline-teal-700 ${
+                          active
+                            ? "bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-sm"
+                            : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200"
+                        }`}
+                      >
+                        <Icon className="w-3.5 h-3.5" />
+                        <span>{tab.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <div className="flex items-center gap-0.5 p-1 bg-slate-100 dark:bg-slate-800 rounded-xl shrink-0">
+                  {(["polite", "natural", "casual"] as ToneMode[]).map((t) => (
+                    <button
+                      key={t}
+                      type="button"
+                      onClick={() => setTone(t)}
+                      className={`min-h-[36px] px-2 py-1.5 rounded-lg text-[11px] font-medium capitalize transition-colors whitespace-nowrap shrink-0 ${
+                        tone === t
+                          ? "bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-sm"
+                          : "text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200"
+                      }`}
+                    >
+                      {t}
+                    </button>
+                  ))}
+                </div>
               </div>
             </div>
 
-            <div
-              role="tablist"
-              aria-label="Translation input mode"
-              className="grid grid-cols-3 sm:inline-flex items-center gap-1 p-1 bg-slate-100 rounded-xl"
-            >
-              {MODE_TABS.map((tab) => {
-                const Icon = tab.icon;
-                const active = mode === tab.id;
-                return (
-                  <button
-                    key={tab.id}
-                    type="button"
-                    role="tab"
-                    aria-selected={active}
-                    onClick={() => {
-                      setMode(tab.id);
-                      setError(null);
-                    }}
-                    className={`min-h-[40px] px-4 py-2 rounded-lg text-sm font-medium transition-colors whitespace-nowrap shrink-0 flex items-center justify-center gap-2 focus-visible:outline-2 focus-visible:outline-teal-700 ${
-                      active
-                        ? "bg-white text-slate-900 shadow-sm"
-                        : "text-slate-600 hover:text-slate-900"
-                    }`}
-                  >
-                    <Icon className="w-4 h-4" />
-                    <span>{tab.label}</span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-stretch">
-            <div className="bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 flex flex-col justify-between min-h-[340px]">
+            <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-3.5 sm:p-4">
               {mode === "text" && (
-                <div className="flex flex-col h-full justify-between gap-4">
-                  <div className="space-y-3 flex-1 flex flex-col">
-                    <div className="flex items-center justify-between gap-3 pb-3 border-b border-slate-100">
-                      <span className="text-xs font-semibold text-slate-800">
-                        Enter {sourceLang === "th" ? "Thai" : "Pa'O"} text
+                <div className="flex flex-col gap-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-semibold text-slate-800 dark:text-slate-200">
+                      Enter {sourceLang === "th" ? "Thai" : "Pa'O"} text
+                    </span>
+                    <div className="flex items-center gap-2.5">
+                      <span className="text-[11px] font-mono-tabular text-slate-400 dark:text-slate-500">
+                        {sourceText.length} chars
                       </span>
-                      <div className="flex items-center gap-3">
-                        <span className="text-xs font-mono-tabular text-slate-400">
-                          {sourceText.length} chars
-                        </span>
-                        {sourceText && (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setSourceText("");
-                              setResult(null);
-                              setError(null);
-                            }}
-                            className="text-xs font-medium text-slate-500 hover:text-slate-900 flex items-center gap-1 whitespace-nowrap shrink-0"
-                          >
-                            <Eraser className="w-3.5 h-3.5" />
-                            <span>Clear</span>
-                          </button>
-                        )}
-                      </div>
-                    </div>
-
-                    <textarea
-                      ref={textareaRef}
-                      value={sourceText}
-                      onChange={(e) => setSourceText(e.target.value)}
-                      onKeyDown={(e) => {
-                        if ((e.metaKey || e.ctrlKey) && e.key === "Enter") {
-                          e.preventDefault();
-                          runTextTranslation(sourceText);
-                        }
-                      }}
-                      placeholder={
-                        sourceLang === "th"
-                          ? "พิมพ์ข้อความภาษาไทยที่นี่... (เช่น สวัสดีครับ สบายดีไหม)"
-                          : "တဲမ်းသော့ꩻပအိုဝ်ႏငဝ်းယိုကို... (ဥပမာႏ မင်္ဂလာႏဒျာႏဩ)"
-                      }
-                      rows={6}
-                      aria-label="Source text to translate"
-                      className={`w-full flex-1 min-h-[160px] resize-none rounded-xl border border-slate-200 bg-slate-50/50 p-4 text-lg text-slate-900 placeholder:text-slate-400 focus:bg-white focus:border-teal-700 focus:outline-none transition-colors ${
-                        sourceLang === "th" ? "script-thai" : "script-pao"
-                      }`}
-                    />
-
-                    <div className="flex flex-wrap items-center gap-2 pt-1">
-                      <span className="text-xs text-slate-500">Quick try:</span>
-                      {quickSamples.map((sample) => (
+                      {sourceText && (
                         <button
-                          key={sample.label}
                           type="button"
                           onClick={() => {
-                            setSourceText(sample.text);
-                            runTextTranslation(sample.text);
+                            setSourceText("");
+                            setResult(null);
+                            setError(null);
                           }}
-                          className="min-h-[34px] px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-xs font-medium text-slate-700 transition-colors whitespace-nowrap shrink-0"
+                          className="text-xs font-medium text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 flex items-center gap-1 whitespace-nowrap shrink-0"
                         >
-                          {sample.label}
+                          <Eraser className="w-3.5 h-3.5" />
+                          <span>Clear</span>
                         </button>
-                      ))}
+                      )}
                     </div>
+                  </div>
+
+                  <div className="led-input-wrapper">
+                    <div className="led-input-glow" aria-hidden="true">
+                      <div className="led-spinner" />
+                    </div>
+                    <div className="led-input-border">
+                      <div className="led-spinner" aria-hidden="true" />
+                      <textarea
+                        ref={textareaRef}
+                        value={sourceText}
+                        onChange={(e) => setSourceText(e.target.value)}
+                        onKeyDown={(e) => {
+                          if ((e.metaKey || e.ctrlKey) && e.key === "Enter") {
+                            e.preventDefault();
+                            runTextTranslation(sourceText);
+                          }
+                        }}
+                        placeholder={
+                          sourceLang === "th"
+                            ? "พิมพ์ข้อความภาษาไทยที่นี่..."
+                            : "တဲမ်းသော့ꩻပအိုဝ်ႏငဝ်းယိုကို..."
+                        }
+                        rows={4}
+                        aria-label="Source text to translate"
+                        className={`led-input-inner block w-full min-h-[112px] resize-none bg-white dark:bg-slate-950 p-3.5 text-base sm:text-lg text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none ${
+                          sourceLang === "th" ? "script-thai" : "script-pao"
+                        }`}
+                      />
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="text-[11px] text-slate-500 dark:text-slate-400 mr-0.5">
+                      Quick:
+                    </span>
+                    {quickSamples.map((sample) => (
+                      <button
+                        key={sample.label}
+                        type="button"
+                        onClick={() => {
+                          setSourceText(sample.text);
+                          runTextTranslation(sample.text);
+                        }}
+                        className="min-h-[32px] px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-[11px] font-medium text-slate-700 dark:text-slate-200 transition-colors whitespace-nowrap shrink-0"
+                      >
+                        {sample.label}
+                      </button>
+                    ))}
                   </div>
 
                   <button
                     type="button"
                     onClick={() => runTextTranslation(sourceText)}
                     disabled={isLoading || !sourceText.trim()}
-                    className="w-full min-h-[46px] px-5 py-2.5 rounded-xl bg-teal-700 hover:bg-teal-800 disabled:opacity-50 text-white text-sm font-semibold transition-colors whitespace-nowrap shrink-0 flex items-center justify-center gap-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
+                    className="w-full min-h-[44px] px-4 py-2 rounded-xl bg-teal-700 hover:bg-teal-800 disabled:opacity-50 text-white text-sm font-semibold transition-colors whitespace-nowrap shrink-0 flex items-center justify-center gap-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
                   >
                     {isLoading ? (
                       <>
@@ -557,103 +697,175 @@ export default function App() {
               error={error}
               onUseExtractedAsSource={handleUseExtractedAsSource}
             />
-          </div>
-        </section>
 
-        <section id="phrasebook" className="pt-4 border-t border-slate-200 space-y-5">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <div className="space-y-1">
-              <h2 className="text-xl font-bold text-slate-900">Essential Phrasebook</h2>
-              <p className="text-xs text-slate-500">
-                Select any phrase to load it into the translator and hear pronunciation.
-              </p>
+            <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-2.5 flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={handleShareApp}
+                  className="min-h-[38px] px-3 py-1.5 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs font-semibold transition-colors whitespace-nowrap shrink-0 flex items-center gap-1.5"
+                >
+                  <Share2 className="w-3.5 h-3.5" />
+                  <span>Share</span>
+                </button>
+
+                <a
+                  href="https://www.messenger.com/"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={handleShareAppMessenger}
+                  className="min-h-[38px] px-3 py-1.5 rounded-xl border border-blue-200 dark:border-blue-800/70 bg-blue-50/70 dark:bg-blue-950/50 text-blue-800 dark:text-blue-300 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 flex items-center gap-1.5"
+                >
+                  <MessageCircle className="w-3.5 h-3.5" />
+                  <span>Messenger</span>
+                </a>
+
+                <a
+                  href={APK_DOWNLOAD_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="min-h-[38px] px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-800 dark:text-slate-100 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 flex items-center gap-1.5"
+                >
+                  <Download className="w-3.5 h-3.5 text-teal-700 dark:text-teal-400" />
+                  <span>Download APK</span>
+                </a>
+
+                <a
+                  href={`mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent("Thai-PaO Translator")}`}
+                  className="min-h-[38px] px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-medium transition-colors whitespace-nowrap shrink-0 flex items-center gap-1.5"
+                >
+                  <Mail className="w-3.5 h-3.5 text-teal-700 dark:text-teal-400" />
+                  <span>Email</span>
+                </a>
+              </div>
+
+              {shareFeedback && (
+                <p className="w-full text-[11px] text-teal-800 dark:text-teal-300 px-1">
+                  {shareFeedback}
+                </p>
+              )}
+            </div>
+          </section>
+        )}
+
+        {activeSection === "phrasebook" && (
+          <section id="phrasebook" className="space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <button
+                type="button"
+                onClick={() => navigateSection("translator")}
+                className="min-h-[38px] px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-semibold text-slate-700 dark:text-slate-200 flex items-center gap-1.5 whitespace-nowrap shrink-0"
+              >
+                <ArrowLeft className="w-3.5 h-3.5" />
+                <span>Back</span>
+              </button>
+              <h2 className="text-base font-bold text-slate-900 dark:text-white truncate">
+                Essential Phrasebook
+              </h2>
             </div>
 
-            <div className="flex flex-wrap items-center gap-1 p-1 bg-slate-200/70 rounded-xl self-start sm:self-auto">
+            <div className="flex flex-wrap items-center gap-1 p-1 bg-slate-200/70 dark:bg-slate-800 rounded-xl">
               {PHRASE_CATEGORIES.map((category) => (
                 <button
                   key={category}
                   type="button"
                   onClick={() => setPhraseFilter(category)}
-                  className={`min-h-[36px] px-3 py-1.5 rounded-lg text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
+                  className={`min-h-[34px] px-2.5 py-1 rounded-lg text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
                     phraseFilter === category
-                      ? "bg-white text-slate-900 shadow-sm"
-                      : "text-slate-600 hover:text-slate-900"
+                      ? "bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-sm"
+                      : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200"
                   }`}
                 >
                   {category}
                 </button>
               ))}
             </div>
-          </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {filteredPhrases.map((phrase) => (
-              <button
-                key={phrase.id}
-                type="button"
-                onClick={() => handleSelectPhrase(phrase)}
-                className="text-left bg-white border border-slate-200 hover:border-teal-700/60 rounded-xl p-4 sm:p-5 transition-colors flex flex-col gap-3 focus-visible:outline-2 focus-visible:outline-teal-700"
-              >
-                <div className="flex items-center justify-between gap-2 text-xs text-slate-500">
-                  <span className="font-medium text-slate-900">{phrase.english}</span>
-                  <span>{phrase.category}</span>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-slate-100">
-                  <div className="space-y-0.5">
-                    <p className="text-base font-medium text-slate-900 script-thai">{phrase.thai}</p>
-                    <p className="text-[11px] font-mono-tabular text-slate-500">{phrase.thaiPhonetic}</p>
-                  </div>
-                  <div className="space-y-0.5">
-                    <p className="text-base font-medium text-teal-900 script-pao">{phrase.pao}</p>
-                    <p className="text-[11px] font-mono-tabular text-teal-700">{phrase.paoPhonetic}</p>
-                  </div>
-                </div>
-              </button>
-            ))}
-          </div>
-        </section>
-
-        <section id="history" className="pt-4 border-t border-slate-200 space-y-4">
-          <div className="flex items-center justify-between gap-4">
-            <div className="space-y-1">
-              <h2 className="text-xl font-bold text-slate-900">Recent Translations</h2>
-              <p className="text-xs text-slate-500">
-                Saved locally in this browser for quick reference.
-              </p>
-            </div>
-            {history.length > 0 && (
-              <button
-                type="button"
-                onClick={() => setHistory([])}
-                className="min-h-[38px] px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-medium text-slate-600 hover:text-rose-700 transition-colors whitespace-nowrap shrink-0 flex items-center gap-1.5"
-              >
-                <Trash2 className="w-3.5 h-3.5" />
-                <span>Clear history</span>
-              </button>
-            )}
-          </div>
-
-          {history.length === 0 ? (
-            <div className="bg-white border border-slate-200 rounded-xl p-6 text-center text-sm text-slate-500">
-              No translations recorded yet. Your text, image, and voice translations will appear here.
-            </div>
-          ) : (
-            <div className="bg-white border border-slate-200 rounded-xl divide-y divide-slate-100">
-              {history.map((item) => (
+            <div className="space-y-2.5">
+              {filteredPhrases.map((phrase) => (
                 <button
-                  key={item.id}
+                  key={phrase.id}
                   type="button"
-                  onClick={() => handleRestoreHistory(item)}
-                  className="w-full text-left px-4 sm:px-5 py-3.5 hover:bg-slate-50 transition-colors flex flex-col sm:flex-row sm:items-center justify-between gap-2"
+                  onClick={() => handleSelectPhrase(phrase)}
+                  className="w-full text-left bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-teal-700/60 rounded-xl p-3.5 transition-colors flex flex-col gap-2.5"
                 >
-                  <div className="space-y-1 min-w-0">
-                    <div className="flex items-center gap-2 text-xs text-slate-500">
-                      <span className="capitalize font-medium text-slate-700">{item.mode}</span>
+                  <div className="flex items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400">
+                    <span className="font-semibold text-slate-900 dark:text-slate-100">
+                      {phrase.english}
+                    </span>
+                    <span>{phrase.category}</span>
+                  </div>
+
+                  <div className="space-y-2 pt-2 border-t border-slate-100 dark:border-slate-800">
+                    <div>
+                      <p className="text-sm font-medium text-slate-900 dark:text-slate-100 script-thai">
+                        {phrase.thai}
+                      </p>
+                      <p className="text-[11px] font-mono-tabular text-slate-500 dark:text-slate-400">
+                        {phrase.thaiPhonetic}
+                      </p>
+                    </div>
+                    <div>
+                      <p className="text-sm font-medium text-teal-800 dark:text-teal-300 script-pao">
+                        {phrase.pao}
+                      </p>
+                      <p className="text-[11px] font-mono-tabular text-teal-700 dark:text-teal-400">
+                        {phrase.paoPhonetic}
+                      </p>
+                    </div>
+                  </div>
+                </button>
+              ))}
+            </div>
+          </section>
+        )}
+
+        {activeSection === "history" && (
+          <section id="history" className="space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <button
+                type="button"
+                onClick={() => navigateSection("translator")}
+                className="min-h-[38px] px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-semibold text-slate-700 dark:text-slate-200 flex items-center gap-1.5 whitespace-nowrap shrink-0"
+              >
+                <ArrowLeft className="w-3.5 h-3.5" />
+                <span>Back</span>
+              </button>
+              <h2 className="text-base font-bold text-slate-900 dark:text-white truncate">
+                Recent History
+              </h2>
+              {history.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setHistory([])}
+                  className="min-h-[36px] px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-medium text-rose-600 dark:text-rose-400 flex items-center gap-1 whitespace-nowrap shrink-0"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                  <span>Clear</span>
+                </button>
+              )}
+            </div>
+
+            {history.length === 0 ? (
+              <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-6 text-center text-xs sm:text-sm text-slate-500 dark:text-slate-400">
+                No translations recorded yet.
+              </div>
+            ) : (
+              <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl divide-y divide-slate-100 dark:divide-slate-800">
+                {history.map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => handleRestoreHistory(item)}
+                    className="w-full text-left px-3.5 py-3 hover:bg-slate-50 dark:hover:bg-slate-800/60 transition-colors space-y-1"
+                  >
+                    <div className="flex items-center gap-2 text-[11px] text-slate-500 dark:text-slate-400">
+                      <span className="capitalize font-medium text-slate-700 dark:text-slate-300">
+                        {item.mode}
+                      </span>
                       <span aria-hidden="true">·</span>
                       <span>
-                        {item.sourceLang === "th" ? "Thai" : "Pa'O"} to{" "}
+                        {item.sourceLang === "th" ? "Thai" : "Pa'O"} →{" "}
                         {item.targetLang === "pao" ? "Pa'O" : "Thai"}
                       </span>
                       <span aria-hidden="true">·</span>
@@ -664,193 +876,236 @@ export default function App() {
                         })}
                       </span>
                     </div>
-                    <p className="text-sm text-slate-700 truncate">{item.result.sourceText}</p>
-                  </div>
-
-                  <p
-                    className={`text-base font-semibold text-teal-900 sm:text-right truncate max-w-md ${
-                      item.targetLang === "pao" ? "script-pao" : "script-thai"
-                    }`}
-                  >
-                    {item.result.translatedText}
-                  </p>
-                </button>
-              ))}
-            </div>
-          )}
-        </section>
-
-        <section id="script-guide" className="pt-4 border-t border-slate-200 space-y-4">
-          <div className="space-y-1">
-            <h2 className="text-xl font-bold text-slate-900">Pa&apos;O &amp; Thai Script Reference</h2>
-            <p className="text-xs text-slate-500">
-              Key orthographic markers used in Pa&apos;O Myanmar-Unicode and Thai scripts.
-            </p>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            {SCRIPT_REFERENCE.map((item) => (
-              <div
-                key={item.name}
-                className="bg-white border border-slate-200 rounded-xl p-4 flex flex-col justify-between gap-3"
-              >
-                <div className="space-y-2">
-                  <div className="text-2xl font-semibold text-teal-800 script-pao">
-                    {item.symbol}
-                  </div>
-                  <h3 className="text-sm font-semibold text-slate-900">{item.name}</h3>
-                  <p className="text-xs text-slate-600 leading-relaxed">{item.role}</p>
-                </div>
-                <p className="text-xs font-medium text-slate-800 pt-2 border-t border-slate-100 script-pao">
-                  {item.example}
-                </p>
+                    <p className="text-xs text-slate-600 dark:text-slate-300 truncate">
+                      {item.result.sourceText}
+                    </p>
+                    <p
+                      className={`text-sm font-semibold text-teal-800 dark:text-teal-300 truncate ${
+                        item.targetLang === "pao" ? "script-pao" : "script-thai"
+                      }`}
+                    >
+                      {item.result.translatedText}
+                    </p>
+                  </button>
+                ))}
               </div>
-            ))}
-          </div>
-        </section>
-        <section id="contact" className="pt-4 border-t border-slate-200 space-y-4">
-          <div className="space-y-1">
-            <h2 className="text-xl font-bold text-slate-900">Download, Share &amp; Contact</h2>
-            <p className="text-xs text-slate-500">
-              Download the Android APK, share the download link with others, or contact us with feedback.
-            </p>
-          </div>
+            )}
+          </section>
+        )}
 
-          <div className="bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 flex flex-col gap-4">
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-              <a
-                href={APK_DOWNLOAD_URL}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="min-h-[46px] px-4 py-2.5 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-sm font-semibold transition-colors whitespace-nowrap shrink-0 flex items-center justify-center gap-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
-              >
-                <Download className="w-4 h-4" />
-                <span>Download APK</span>
-              </a>
-
+        {activeSection === "script" && (
+          <section id="script-guide" className="space-y-3">
+            <div className="flex items-center justify-between gap-2">
               <button
                 type="button"
-                onClick={handleShareApp}
-                className="min-h-[46px] px-4 py-2.5 rounded-xl border border-teal-200 bg-teal-50/70 hover:bg-teal-100/70 text-teal-900 text-sm font-semibold transition-colors whitespace-nowrap shrink-0 flex items-center justify-center gap-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
+                onClick={() => navigateSection("translator")}
+                className="min-h-[38px] px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-semibold text-slate-700 dark:text-slate-200 flex items-center gap-1.5 whitespace-nowrap shrink-0"
               >
-                <Share2 className="w-4 h-4" />
-                <span>Share App</span>
+                <ArrowLeft className="w-3.5 h-3.5" />
+                <span>Back</span>
               </button>
-
-              <a
-                href="https://www.messenger.com/"
-                target="_blank"
-                rel="noopener noreferrer"
-                onClick={handleShareAppMessenger}
-                className="min-h-[46px] px-4 py-2.5 rounded-xl border border-blue-200 bg-blue-50/70 hover:bg-blue-100/70 text-blue-800 text-sm font-semibold transition-colors whitespace-nowrap shrink-0 flex items-center justify-center gap-2 focus-visible:outline-2 focus-visible:outline-teal-700"
-              >
-                <MessageCircle className="w-4 h-4" />
-                <span>Facebook Messenger</span>
-              </a>
-
-              <a
-                href={`mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent("Thai-PaO Translator")}`}
-                className="min-h-[46px] px-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-800 text-sm font-semibold transition-colors whitespace-nowrap shrink-0 flex items-center justify-center gap-2 focus-visible:outline-2 focus-visible:outline-teal-700"
-              >
-                <Mail className="w-4 h-4 text-teal-700" />
-                <span>Send Email</span>
-              </a>
+              <h2 className="text-base font-bold text-slate-900 dark:text-white truncate">
+                Script Guide
+              </h2>
             </div>
 
-            {shareFeedback && (
-              <p className="text-xs text-teal-800 bg-teal-50 border border-teal-200 rounded-lg px-3 py-2">
-                {shareFeedback}
-              </p>
-            )}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              {SCRIPT_REFERENCE.map((item) => (
+                <div
+                  key={item.name}
+                  className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-3.5 flex flex-col justify-between gap-2.5"
+                >
+                  <div className="space-y-1.5">
+                    <div className="text-2xl font-semibold text-teal-700 dark:text-teal-400 script-pao">
+                      {item.symbol}
+                    </div>
+                    <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
+                      {item.name}
+                    </h3>
+                    <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+                      {item.role}
+                    </p>
+                  </div>
+                  <p className="text-xs font-medium text-slate-800 dark:text-slate-200 pt-2 border-t border-slate-100 dark:border-slate-800 script-pao">
+                    {item.example}
+                  </p>
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
 
-            <div className="pt-3 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-slate-600">
-              <div className="flex items-center gap-2 min-w-0">
-                <Download className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                <span className="text-slate-500 shrink-0">Android APK Link:</span>
+        {activeSection === "share" && (
+          <section id="contact" className="space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <button
+                type="button"
+                onClick={() => navigateSection("translator")}
+                className="min-h-[38px] px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-semibold text-slate-700 dark:text-slate-200 flex items-center gap-1.5 whitespace-nowrap shrink-0"
+              >
+                <ArrowLeft className="w-3.5 h-3.5" />
+                <span>Back</span>
+              </button>
+              <h2 className="text-base font-bold text-slate-900 dark:text-white truncate">
+                Download, Share &amp; Contact
+              </h2>
+            </div>
+
+            <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 flex flex-col gap-3.5">
+              <div className="grid grid-cols-2 gap-2.5">
                 <a
                   href={APK_DOWNLOAD_URL}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="font-mono-tabular font-medium text-teal-800 hover:underline truncate"
+                  className="min-h-[44px] px-3 py-2 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap shrink-0 flex items-center justify-center gap-2"
                 >
-                  Thai-PaO-debug.apk
+                  <Download className="w-4 h-4" />
+                  <span>Download APK</span>
+                </a>
+
+                <button
+                  type="button"
+                  onClick={handleShareApp}
+                  className="min-h-[44px] px-3 py-2 rounded-xl border border-teal-200 dark:border-teal-800 bg-teal-50/70 dark:bg-teal-950/60 text-teal-900 dark:text-teal-200 text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap shrink-0 flex items-center justify-center gap-2"
+                >
+                  <Share2 className="w-4 h-4" />
+                  <span>Share App</span>
+                </button>
+
+                <a
+                  href="https://www.messenger.com/"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={handleShareAppMessenger}
+                  className="min-h-[44px] px-3 py-2 rounded-xl border border-blue-200 dark:border-blue-800/70 bg-blue-50/70 dark:bg-blue-950/50 text-blue-800 dark:text-blue-300 text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap shrink-0 flex items-center justify-center gap-2"
+                >
+                  <MessageCircle className="w-4 h-4" />
+                  <span>Messenger</span>
+                </a>
+
+                <a
+                  href={`mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent("Thai-PaO Translator")}`}
+                  className="min-h-[44px] px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-800 dark:text-slate-100 text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap shrink-0 flex items-center justify-center gap-2"
+                >
+                  <Mail className="w-4 h-4 text-teal-700 dark:text-teal-400" />
+                  <span>Send Email</span>
                 </a>
               </div>
 
-              <button
-                type="button"
-                onClick={handleCopyApkLink}
-                className="self-start sm:self-auto min-h-[36px] px-3 py-1 rounded-lg border border-slate-200 hover:bg-slate-50 text-slate-700 font-medium transition-colors whitespace-nowrap shrink-0 flex items-center gap-1.5"
-              >
-                {apkCopied ? (
-                  <>
-                    <Check className="w-3.5 h-3.5 text-teal-700" />
-                    <span className="text-teal-700">APK link copied</span>
-                  </>
-                ) : (
-                  <>
-                    <Copy className="w-3.5 h-3.5" />
-                    <span>Copy APK link</span>
-                  </>
-                )}
-              </button>
-            </div>
+              {shareFeedback && (
+                <p className="text-xs text-teal-800 dark:text-teal-200 bg-teal-50 dark:bg-teal-950/60 border border-teal-200 dark:border-teal-800 rounded-lg px-3 py-2">
+                  {shareFeedback}
+                </p>
+              )}
 
-            <div className="pt-3 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-slate-600">
-              <div className="flex items-center gap-2 min-w-0">
-                <Mail className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                <span className="text-slate-500 shrink-0">Contact Email:</span>
+              {showIOSInstallGuide && !isInstalled && (
+                <div className="text-xs text-slate-700 dark:text-slate-300 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl p-3 space-y-1">
+                  <p className="font-semibold text-slate-900 dark:text-white">
+                    Install on iPhone / iPad
+                  </p>
+                  <p>
+                    Tap the <strong>Share</strong> button in Safari toolbar, then tap{" "}
+                    <strong>Add to Home Screen</strong>.
+                  </p>
+                </div>
+              )}
+
+              {!isInstalled && (isInstallable || isIOS) && (
+                <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-xl bg-teal-50/60 dark:bg-teal-950/40 border border-teal-200/80 dark:border-teal-800/70 px-3 py-2.5 text-xs">
+                  <span className="text-teal-950 dark:text-teal-200 font-medium">
+                    APK မလိုဘဲ ၁ ချက်တည်းထည့်သုံးနိုင်ပါသည်။
+                  </span>
+                  {isInstallable ? (
+                    <button
+                      type="button"
+                      onClick={installPWA}
+                      className="min-h-[36px] px-3 py-1 rounded-lg bg-teal-700 hover:bg-teal-800 text-white font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0"
+                    >
+                      <Smartphone className="w-3.5 h-3.5" />
+                      <span>Install Web App</span>
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => setShowIOSInstallGuide((prev) => !prev)}
+                      className="min-h-[36px] px-3 py-1 rounded-lg bg-teal-700 hover:bg-teal-800 text-white font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0"
+                    >
+                      <Smartphone className="w-3.5 h-3.5" />
+                      <span>iPhone Install</span>
+                    </button>
+                  )}
+                </div>
+              )}
+
+              <div className="rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700/80 p-3 space-y-1.5 text-xs text-slate-700 dark:text-slate-300">
+                <p className="font-semibold text-slate-900 dark:text-white">
+                  Android ဖုန်းထဲ APK သွင်းနည်း
+                </p>
+                <ol className="list-decimal list-inside space-y-1 leading-relaxed">
+                  <li>
+                    Messenger မှဖွင့်ပါက <strong>⋮ → Open in Chrome</strong> ဖြင့် ဖွင့်ဒေါင်းပါ။
+                  </li>
+                  <li>
+                    <strong>Allow from this source</strong> မေးလာလျှင် ဖွင့်ပေးပါ။
+                  </li>
+                  <li>
+                    <strong>Play Protect</strong> ပေါ်လာလျှင် <strong>More details → Install anyway</strong> နှိပ်ပါ။
+                  </li>
+                </ol>
+              </div>
+
+              <div className="pt-2 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2 text-xs">
+                <span className="text-slate-500 dark:text-slate-400 truncate">
+                  APK Link
+                </span>
+                <button
+                  type="button"
+                  onClick={handleCopyApkLink}
+                  className="min-h-[36px] px-3 py-1 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 font-medium whitespace-nowrap shrink-0 flex items-center gap-1.5"
+                >
+                  {apkCopied ? (
+                    <>
+                      <Check className="w-3.5 h-3.5 text-teal-700 dark:text-teal-400" />
+                      <span className="text-teal-700 dark:text-teal-400">APK link copied</span>
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="w-3.5 h-3.5" />
+                      <span>Copy APK link</span>
+                    </>
+                  )}
+                </button>
+              </div>
+
+              <div className="pt-2 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2 text-xs">
                 <a
                   href={`mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent("Thai-PaO Translator")}`}
-                  className="font-mono-tabular font-medium text-teal-800 hover:underline truncate"
+                  className="font-mono-tabular font-medium text-teal-800 dark:text-teal-300 hover:underline truncate"
                 >
                   {CONTACT_EMAIL}
                 </a>
+                <button
+                  type="button"
+                  onClick={handleCopyEmail}
+                  className="min-h-[36px] px-3 py-1 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 font-medium whitespace-nowrap shrink-0 flex items-center gap-1.5"
+                >
+                  {emailCopied ? (
+                    <>
+                      <Check className="w-3.5 h-3.5 text-teal-700 dark:text-teal-400" />
+                      <span className="text-teal-700 dark:text-teal-400">Copied</span>
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="w-3.5 h-3.5" />
+                      <span>Copy email</span>
+                    </>
+                  )}
+                </button>
               </div>
-
-              <button
-                type="button"
-                onClick={handleCopyEmail}
-                className="self-start sm:self-auto min-h-[36px] px-3 py-1 rounded-lg border border-slate-200 hover:bg-slate-50 text-slate-700 font-medium transition-colors whitespace-nowrap shrink-0 flex items-center gap-1.5"
-              >
-                {emailCopied ? (
-                  <>
-                    <Check className="w-3.5 h-3.5 text-teal-700" />
-                    <span className="text-teal-700">Email copied</span>
-                  </>
-                ) : (
-                  <>
-                    <Copy className="w-3.5 h-3.5" />
-                    <span>Copy email</span>
-                  </>
-                )}
-              </button>
             </div>
-          </div>
-        </section>
+          </section>
+        )}
       </main>
-
-      <footer className="border-t border-slate-200 bg-white mt-12">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 py-5 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-500">
-          <span>Thai-PaO Translator · ไทย ↔ ပအိုဝ်ႏ</span>
-          <div className="flex items-center gap-4">
-            <a
-              href={APK_DOWNLOAD_URL}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="text-teal-800 hover:underline underline-offset-2 font-medium whitespace-nowrap"
-            >
-              Download Android APK
-            </a>
-            <a
-              href={`mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent("Thai-PaO Translator")}`}
-              className="text-slate-600 hover:text-teal-800 hover:underline underline-offset-2 font-mono-tabular"
-            >
-              {CONTACT_EMAIL}
-            </a>
-          </div>
-        </div>
-      </footer>
     </div>
   );
 }

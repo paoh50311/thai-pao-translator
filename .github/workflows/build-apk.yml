@@ -12,7 +12,7 @@ permissions:
 
 jobs:
   build-apk:
-    name: Build Thai-PaO Debug APK
+    name: Build Thai-PaO Android APK
     runs-on: ubuntu-latest
 
     steps:
@@ -55,20 +55,59 @@ jobs:
       - name: Sync web assets to Android
         run: npx cap sync android
 
-      - name: Build Debug APK
+      - name: Restore Android release signing keystore
+        uses: actions/cache@v4
+        with:
+          path: ~/.android/thaipao-release.jks
+          key: thaipao-release-keystore-v1
+
+      - name: Prepare release signing keystore
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          RELEASE_STORE_PASSWORD: ${{ secrets.ANDROID_STORE_PASSWORD || 'thaipao-release-store-2026' }}
+          RELEASE_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS || 'thaipao' }}
+          RELEASE_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD || 'thaipao-release-store-2026' }}
+        run: |
+          mkdir -p "$HOME/.android"
+          KEYSTORE_PATH="$HOME/.android/thaipao-release.jks"
+          if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
+            echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$KEYSTORE_PATH"
+          elif [ ! -f "$KEYSTORE_PATH" ]; then
+            keytool -genkeypair -v \
+              -keystore "$KEYSTORE_PATH" \
+              -storepass "$RELEASE_STORE_PASSWORD" \
+              -alias "$RELEASE_KEY_ALIAS" \
+              -keypass "$RELEASE_KEY_PASSWORD" \
+              -keyalg RSA -keysize 2048 -validity 10000 \
+              -dname "CN=Thai-PaO Translator, OU=Mobile, O=Thai-PaO, L=Taunggyi, S=Shan, C=MM"
+          fi
+
+      - name: Build Signed Release APK
+        env:
+          RELEASE_STORE_PASSWORD: ${{ secrets.ANDROID_STORE_PASSWORD || 'thaipao-release-store-2026' }}
+          RELEASE_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS || 'thaipao' }}
+          RELEASE_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD || 'thaipao-release-store-2026' }}
         run: |
           cd android
           chmod +x gradlew
-          ./gradlew assembleDebug --no-daemon
+          ./gradlew assembleRelease --no-daemon \
+            -PversionCode="${{ github.run_number }}" \
+            -PversionName="1.0.${{ github.run_number }}" \
+            -PRELEASE_STORE_FILE="$HOME/.android/thaipao-release.jks" \
+            -PRELEASE_STORE_PASSWORD="$RELEASE_STORE_PASSWORD" \
+            -PRELEASE_KEY_ALIAS="$RELEASE_KEY_ALIAS" \
+            -PRELEASE_KEY_PASSWORD="$RELEASE_KEY_PASSWORD"
 
-      - name: Prepare APK filename
-        run: cp android/app/build/outputs/apk/debug/app-debug.apk Thai-PaO-debug.apk
+      - name: Prepare APK filenames
+        run: |
+          cp android/app/build/outputs/apk/release/app-release.apk Thai-PaO.apk
+          cp android/app/build/outputs/apk/release/app-release.apk Thai-PaO-debug.apk
 
-      - name: Upload Debug APK artifact
+      - name: Upload Release APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Thai-PaO-debug-apk
-          path: Thai-PaO-debug.apk
+          name: Thai-PaO-apk
+          path: Thai-PaO.apk
           retention-days: 30
           if-no-files-found: error
 
@@ -77,7 +116,7 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           if gh release view latest >/dev/null 2>&1; then
-            gh release upload latest Thai-PaO-debug.apk --clobber
+            gh release upload latest Thai-PaO.apk Thai-PaO-debug.apk --clobber
           else
-            gh release create latest Thai-PaO-debug.apk --title "Thai-PaO Latest APK" --notes "Automated Android APK build for Thai-PaO Translator."
+            gh release create latest Thai-PaO.apk Thai-PaO-debug.apk --title "Thai-PaO Latest APK" --notes "Signed Release Android APK build for Thai-PaO Translator."
           fi

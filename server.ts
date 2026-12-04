@@ -127,8 +127,8 @@ function getSystemInstruction(targetLang: "th" | "pao", tone: string = "natural"
     `- When translating into Pa'O, write authentic Pa'O using standard Myanmar-Unicode Pa'O script (including proper Pa'O tone marks 'ႏ', 'ꩻ', 'း', '့', e.g., မင်္ဂလာႏဒျာႏဩ, ကေꩻဇူꩻတင်ႏငါႏဩ, နာꩻအဝ်ႏဟဝ်နေဟောင်း). Do NOT substitute Burmese words where distinct Pa'O vocabulary exists.`,
     `- When translating into Thai, write natural, idiomatic Thai script strictly matching the requested tone.`,
     `- Provide a clear, readable romanized phonetic pronunciation for the translated output.`,
-    `- Provide up to 8 concise items in wordBreakdown showing key words or expressions from the translation.`,
-    `- Keep culturalNote concise (1–2 sentences max) with practical usage or dialect guidance.`,
+    `- Provide up to 5 concise items in wordBreakdown showing key words or expressions from the translation.`,
+    `- Keep culturalNote very brief (1 short sentence max).`,
   ].join("\n");
 }
 
@@ -166,20 +166,27 @@ async function withTimeout<T>(promise: Promise<T>, timeoutMs: number): Promise<T
 async function generateTranslationWithFallback(
   contents: Parameters<typeof ai.models.generateContent>[0]["contents"],
   systemInstruction: string,
+  preferFastLite = false,
 ) {
+  const primaryModel = preferFastLite ? "gemini-3.1-flash-lite" : "gemini-4-hydrogen";
+  const fallbackModel = preferFastLite ? "gemini-4-hydrogen" : "gemini-3.1-flash-lite";
+  const primaryThinking = preferFastLite ? ThinkingLevel.MINIMAL : ThinkingLevel.LOW;
+  const fallbackThinking = preferFastLite ? ThinkingLevel.LOW : ThinkingLevel.MINIMAL;
+  const primaryTimeoutMs = 12000;
+
   try {
     return await withTimeout(
       ai.models.generateContent({
-        model: "gemini-4-hydrogen",
+        model: primaryModel,
         contents,
         config: {
           systemInstruction,
-          thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+          thinkingConfig: { thinkingLevel: primaryThinking },
           responseMimeType: "application/json",
           responseSchema: translationSchema,
         },
       }),
-      10000,
+      primaryTimeoutMs,
     );
   } catch (err: unknown) {
     const status = (err as { status?: number })?.status;
@@ -198,11 +205,11 @@ async function generateTranslationWithFallback(
     }
 
     return await ai.models.generateContent({
-      model: "gemini-3.1-flash-lite",
+      model: fallbackModel,
       contents,
       config: {
         systemInstruction,
-        thinkingConfig: { thinkingLevel: ThinkingLevel.MEDIUM },
+        thinkingConfig: { thinkingLevel: fallbackThinking },
         responseMimeType: "application/json",
         responseSchema: translationSchema,
       },
@@ -304,6 +311,8 @@ async function startServer() {
     res.json({ ok: true });
   });
 
+  const translationCache = new Map<string, TranslationResult>();
+
   app.post("/api/translate-text", async (req, res) => {
     if (!ensureApiKeyConfigured(res)) return;
 
@@ -317,6 +326,14 @@ async function startServer() {
       return;
     }
 
+    const trimmedText = text.trim();
+    const cacheKey = `${targetLang}:${tone}:${trimmedText}`;
+    const cached = translationCache.get(cacheKey);
+    if (cached) {
+      res.json(cached);
+      return;
+    }
+
     const sourceHint =
       sourceLang === "th"
         ? "Expected source hint: Thai (if the actual input is Pa'O, Burmese, English, or mixed text, auto-detect its true language and still translate it completely into the target language)."
@@ -326,14 +343,21 @@ async function startServer() {
 
     try {
       const response = await generateTranslationWithFallback(
-        `${sourceHint}\n\nTranslate the entire following input completely:\n"""\n${text.trim()}\n"""`,
+        `${sourceHint}\n\nTranslate the entire following input completely:\n"""\n${trimmedText}\n"""`,
         getSystemInstruction(targetLang, tone),
+        true,
       );
 
       const parsed = parseJsonSafely<TranslationResult>(
         response.text,
         "Empty response received from translation model.",
       );
+      if (translationCache.size >= 250) {
+        const oldestKey = translationCache.keys().next().value;
+        if (oldestKey) translationCache.delete(oldestKey);
+      }
+      translationCache.set(cacheKey, parsed);
+
       res.json(parsed);
     } catch (err) {
       const formatted = formatApiError(err);

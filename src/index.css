@@ -36,8 +36,67 @@
   }
 }
 
+@keyframes led-orbit {
+  from {
+    transform: translate(-50%, -50%) rotate(0deg);
+  }
+  to {
+    transform: translate(-50%, -50%) rotate(360deg);
+  }
+}
+
+.led-input-wrapper {
+  position: relative;
+  border-radius: 1rem;
+  isolation: isolate;
+}
+
+.led-input-glow {
+  position: absolute;
+  inset: -3px;
+  border-radius: 1.1rem;
+  overflow: hidden;
+  filter: blur(8px);
+  opacity: 0.55;
+  z-index: 0;
+  pointer-events: none;
+}
+
+.led-input-border {
+  position: relative;
+  border-radius: 1rem;
+  padding: 2.5px;
+  overflow: hidden;
+  z-index: 1;
+}
+
+.led-spinner {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 220%;
+  aspect-ratio: 1 / 1;
+  background: conic-gradient(
+    from 0deg,
+    #22c55e 0deg 85deg,
+    #3b82f6 90deg 175deg,
+    #eab308 180deg 265deg,
+    #ef4444 270deg 355deg,
+    #22c55e 360deg
+  );
+  animation: led-orbit 3.4s linear infinite;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.led-input-inner {
+  position: relative;
+  z-index: 1;
+  border-radius: 0.84rem;
+}
+
 @media (prefers-reduced-motion: reduce) {
-  *,
+  *:not(.led-spinner),
   *::before,
   *::after {
     animation-duration: 0.01ms !important;

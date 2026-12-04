@@ -174,7 +174,7 @@ export const VoiceInputPanel: React.FC<VoiceInputPanelProps> = ({
     sourceLang === "th" ? "Thai" : sourceLang === "pao" ? "Pa'O" : "Thai, Pa'O, or English";
 
   return (
-    <div className="flex flex-col h-full justify-between gap-4">
+    <div className="flex flex-col h-full justify-between gap-3">
       <input
         ref={audioFileRef}
         type="file"
@@ -184,13 +184,13 @@ export const VoiceInputPanel: React.FC<VoiceInputPanelProps> = ({
         aria-label="Upload audio clip to translate"
       />
 
-      <div className="rounded-xl border border-slate-200 bg-slate-50/80 min-h-[240px] p-6 flex flex-col items-center justify-center text-center gap-5">
-        <div className="flex items-end justify-center gap-1.5 h-16 w-full max-w-xs" aria-hidden="true">
+      <div className="rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/80 dark:bg-slate-800/50 min-h-[170px] p-4 flex flex-col items-center justify-center text-center gap-4">
+        <div className="flex items-end justify-center gap-1.5 h-12 w-full max-w-xs" aria-hidden="true">
           {levels.map((level, index) => (
             <div
               key={index}
               className={`w-2 rounded-sm transition-transform duration-75 origin-bottom ${
-                isRecording ? "bg-teal-700" : "bg-slate-300"
+                isRecording ? "bg-teal-700 dark:bg-teal-400" : "bg-slate-300 dark:bg-slate-600"
               }`}
               style={{
                 height: "100%",
@@ -200,29 +200,29 @@ export const VoiceInputPanel: React.FC<VoiceInputPanelProps> = ({
           ))}
         </div>
 
-        <div className="space-y-1.5">
-          <div className="text-lg font-semibold font-mono-tabular text-slate-900">
+        <div className="space-y-1">
+          <div className="text-base font-semibold font-mono-tabular text-slate-900 dark:text-slate-100">
             {isRecording ? `Recording · ${formatDuration(elapsedSec)}` : isLoading ? "Transcribing & translating..." : "Ready for voice input"}
           </div>
-          <p className="text-xs text-slate-500 max-w-sm leading-relaxed">
-            Speak naturally in {speakingLanguageLabel}. Speech is transcribed and translated into{" "}
+          <p className="text-xs text-slate-500 dark:text-slate-400 max-w-xs leading-relaxed">
+            Speak in {speakingLanguageLabel} to translate into{" "}
             {targetLang === "pao" ? "Pa'O (ပအိုဝ်ႏ)" : "Thai (ไทย)"}.
           </p>
         </div>
       </div>
 
       {micError && (
-        <p className="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
+        <p className="text-xs text-amber-800 dark:text-amber-200 bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-800 rounded-lg px-3 py-2">
           {micError}
         </p>
       )}
 
-      <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 pt-1">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
         {isRecording ? (
           <button
             type="button"
             onClick={stopRecording}
-            className="flex-1 min-h-[44px] px-5 py-2.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-sm font-semibold transition-colors whitespace-nowrap shrink-0 flex items-center justify-center gap-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-600"
+            className="min-h-[44px] px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-sm font-semibold transition-colors whitespace-nowrap shrink-0 flex items-center justify-center gap-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-600"
           >
             <Square className="w-4 h-4 fill-current" />
             <span>Stop &amp; translate</span>
@@ -232,12 +232,12 @@ export const VoiceInputPanel: React.FC<VoiceInputPanelProps> = ({
             type="button"
             onClick={startRecording}
             disabled={isLoading}
-            className="flex-1 min-h-[44px] px-5 py-2.5 rounded-lg bg-teal-700 hover:bg-teal-800 disabled:opacity-50 text-white text-sm font-semibold transition-colors whitespace-nowrap shrink-0 flex items-center justify-center gap-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
+            className="min-h-[44px] px-4 py-2 rounded-xl bg-teal-700 hover:bg-teal-800 disabled:opacity-50 text-white text-sm font-semibold transition-colors whitespace-nowrap shrink-0 flex items-center justify-center gap-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
           >
             {isLoading ? (
               <>
                 <Loader2 className="w-4 h-4 animate-spin" />
-                <span>Processing audio...</span>
+                <span>Processing...</span>
               </>
             ) : (
               <>
@@ -252,7 +252,7 @@ export const VoiceInputPanel: React.FC<VoiceInputPanelProps> = ({
           type="button"
           onClick={() => audioFileRef.current?.click()}
           disabled={isRecording || isLoading}
-          className="min-h-[44px] px-4 py-2.5 rounded-lg bg-white hover:bg-slate-50 disabled:opacity-50 text-slate-700 border border-slate-300 text-sm font-medium transition-colors whitespace-nowrap shrink-0 flex items-center justify-center gap-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
+          className="min-h-[44px] px-4 py-2 rounded-xl bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 disabled:opacity-50 text-slate-700 dark:text-slate-200 border border-slate-300 dark:border-slate-700 text-sm font-medium transition-colors whitespace-nowrap shrink-0 flex items-center justify-center gap-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
         >
           <Upload className="w-4 h-4" />
           <span>Upload audio</span>
