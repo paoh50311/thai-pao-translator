@@ -478,7 +478,7 @@ async function startServer() {
     const cleanBase64 = imageBase64.replace(/^data:[^;]+;base64,/, "");
 
     try {
-      const response = await generateTranslationWithFallback(
+      const parsed = await generateAndParseTranslation(
         {
           parts: [
             {
@@ -493,11 +493,8 @@ async function startServer() {
           ],
         },
         getSystemInstruction(targetLang, tone),
-      );
-
-      const parsed = parseJsonSafely<TranslationResult>(
-        response.text,
         "Could not extract or translate text from the image.",
+        true,
       );
       res.json(parsed);
     } catch (err) {
@@ -559,7 +556,7 @@ async function startServer() {
       }
 
       if (!transcript) {
-        const directAudioResp = await generateTranslationWithFallback(
+        const directParsed = await generateAndParseTranslation(
           {
             parts: [
               {
@@ -574,11 +571,8 @@ async function startServer() {
             ],
           },
           getSystemInstruction(targetLang, tone),
-        );
-
-        const directParsed = parseJsonSafely<TranslationResult>(
-          directAudioResp.text,
           "No speech was detected in the recording. Please speak closer to your microphone and try again.",
+          true,
         );
         if (!directParsed.translatedText?.trim()) {
           res.status(422).json({
@@ -590,14 +584,11 @@ async function startServer() {
         return;
       }
 
-      const translateResp = await generateTranslationWithFallback(
+      const parsed = await generateAndParseTranslation(
         `Transcribed speech (${sourceLang === "auto" ? "auto-detected" : sourceLang}):\n"""\n${transcript}\n"""\nTranslate this transcribed speech completely and accurately.`,
         getSystemInstruction(targetLang, tone),
-      );
-
-      const parsed = parseJsonSafely<TranslationResult>(
-        translateResp.text,
         "Failed to translate transcribed speech.",
+        true,
       );
       if (!parsed.sourceText?.trim()) {
         parsed.sourceText = transcript;

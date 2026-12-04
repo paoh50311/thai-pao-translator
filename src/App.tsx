@@ -50,6 +50,33 @@ import {
 } from "./types/translator";
 
 const HISTORY_STORAGE_KEY = "thaipao_history_v1";
+const CACHE_STORAGE_KEY = "thaipao_cache_v1";
+
+function getCachedTranslation(key: string): TranslationResult | null {
+  try {
+    const raw = localStorage.getItem(CACHE_STORAGE_KEY);
+    if (!raw) return null;
+    const map = JSON.parse(raw) as Record<string, TranslationResult>;
+    return map[key] ?? null;
+  } catch {
+    return null;
+  }
+}
+
+function saveCachedTranslation(key: string, value: TranslationResult) {
+  try {
+    const raw = localStorage.getItem(CACHE_STORAGE_KEY);
+    const map = raw ? (JSON.parse(raw) as Record<string, TranslationResult>) : {};
+    const keys = Object.keys(map);
+    if (keys.length >= 80 && !map[key]) {
+      delete map[keys[0]];
+    }
+    map[key] = value;
+    localStorage.setItem(CACHE_STORAGE_KEY, JSON.stringify(map));
+  } catch {
+    // Ignore storage quota errors
+  }
+}
 
 type AppSection = "translator" | "phrasebook" | "history" | "script" | "share";
 
@@ -160,6 +187,15 @@ export default function App() {
       return;
     }
 
+    const localCacheKey = `${tgtLang}:${selectedTone}:${trimmed}`;
+    const localCached = getCachedTranslation(localCacheKey);
+    if (localCached) {
+      setError(null);
+      setResult(localCached);
+      recordHistory("text", localCached, srcLang, tgtLang, selectedTone);
+      return;
+    }
+
     setIsLoading(true);
     setError(null);
 
@@ -174,6 +210,7 @@ export default function App() {
         },
         "Translation request failed."
       );
+      saveCachedTranslation(localCacheKey, typed);
       setResult(typed);
       recordHistory("text", typed, srcLang, tgtLang, selectedTone);
     } catch (err) {
