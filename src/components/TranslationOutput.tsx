@@ -1,4 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
+import { Capacitor } from "@capacitor/core";
+import { TextToSpeech } from "@capacitor-community/text-to-speech";
 import { Check, Copy, Loader2, MessageCircle, Share2, Square, Volume2 } from "lucide-react";
 import { postApiJson } from "../lib/api";
 import {
@@ -41,6 +43,12 @@ export const TranslationOutput: React.FC<TranslationOutputProps> = ({
       audioRef.current.pause();
       audioRef.current = null;
     }
+    if (typeof window !== "undefined" && "speechSynthesis" in window) {
+      window.speechSynthesis.cancel();
+    }
+    if (Capacitor.isNativePlatform()) {
+      TextToSpeech.stop().catch(() => {});
+    }
     setIsSpeaking(false);
   }, [result]);
 
@@ -48,6 +56,12 @@ export const TranslationOutput: React.FC<TranslationOutputProps> = ({
     return () => {
       if (audioRef.current) {
         audioRef.current.pause();
+      }
+      if (typeof window !== "undefined" && "speechSynthesis" in window) {
+        window.speechSynthesis.cancel();
+      }
+      if (Capacitor.isNativePlatform()) {
+        TextToSpeech.stop().catch(() => {});
       }
     };
   }, []);
@@ -115,6 +129,9 @@ export const TranslationOutput: React.FC<TranslationOutputProps> = ({
       if (typeof window !== "undefined" && "speechSynthesis" in window) {
         window.speechSynthesis.cancel();
       }
+      if (Capacitor.isNativePlatform()) {
+        TextToSpeech.stop().catch(() => {});
+      }
       setIsSpeaking(false);
       return;
     }
@@ -138,27 +155,48 @@ export const TranslationOutput: React.FC<TranslationOutputProps> = ({
       audio.onended = () => setIsSpeaking(false);
       audio.onerror = () => {
         setIsSpeaking(false);
-        setTtsError("Audio playback failed in this device.");
+        setTtsError("Audio playback failed on this device.");
       };
       await audio.play();
       setIsSpeaking(true);
     } catch (err) {
-      if (typeof window !== "undefined" && "speechSynthesis" in window && targetLang === "th") {
-        try {
-          window.speechSynthesis.cancel();
-          const utterance = new SpeechSynthesisUtterance(result.translatedText);
-          utterance.lang = "th-TH";
-          utterance.rate = 0.92;
-          utterance.onend = () => setIsSpeaking(false);
-          utterance.onerror = () => {
+      if (targetLang === "th") {
+        if (Capacitor.isNativePlatform()) {
+          try {
+            setIsFetchingAudio(false);
+            setIsSpeaking(true);
+            await TextToSpeech.speak({
+              text: result.translatedText,
+              lang: "th-TH",
+              rate: 0.92,
+              pitch: 1.0,
+              volume: 1.0,
+              category: "ambient",
+            });
             setIsSpeaking(false);
-            setTtsError("Speech playback is temporarily unavailable.");
-          };
-          window.speechSynthesis.speak(utterance);
-          setIsSpeaking(true);
-          return;
-        } catch {
-          // Fall through to error message
+            return;
+          } catch {
+            setIsSpeaking(false);
+          }
+        }
+
+        if (typeof window !== "undefined" && "speechSynthesis" in window) {
+          try {
+            window.speechSynthesis.cancel();
+            const utterance = new SpeechSynthesisUtterance(result.translatedText);
+            utterance.lang = "th-TH";
+            utterance.rate = 0.92;
+            utterance.onend = () => setIsSpeaking(false);
+            utterance.onerror = () => {
+              setIsSpeaking(false);
+              setTtsError("Speech playback is temporarily unavailable.");
+            };
+            window.speechSynthesis.speak(utterance);
+            setIsSpeaking(true);
+            return;
+          } catch {
+            // Fall through to error message
+          }
         }
       }
       const msg = err instanceof Error ? err.message : "Speech playback failed.";

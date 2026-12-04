@@ -17,10 +17,25 @@ export async function postApiJson<T>(
       body: JSON.stringify(body),
     });
   } catch (err) {
-    const raw = err instanceof Error ? err.message : "";
-    if (raw.includes("Failed to fetch") || raw.includes("NetworkError") || raw.includes("Load failed")) {
+    const raw =
+      err instanceof Error
+        ? err.message
+        : typeof err === "string"
+          ? err
+          : "";
+    if (
+      raw.includes("Failed to fetch") ||
+      raw.includes("NetworkError") ||
+      raw.includes("Load failed") ||
+      raw.includes("Unable to resolve host") ||
+      raw.includes("No address associated with hostname") ||
+      raw.includes("Failed to connect") ||
+      raw.includes("Network is unreachable") ||
+      raw.includes("Software caused connection abort") ||
+      raw.includes("timed out")
+    ) {
       throw new Error(
-        "Cannot connect to the translation server. Make sure you have internet access and the app is published in AI Studio (Publish button)."
+        "Cannot connect to the translation server. Please check your Wi-Fi or mobile data connection and try again."
       );
     }
     throw new Error(raw || fallbackMessage);

@@ -240,7 +240,10 @@ function extractReadableErrorMessage(rawMessage: string): string {
   return rawMessage;
 }
 
-function formatApiError(err: unknown): { status: number; message: string } {
+function formatApiError(
+  err: unknown,
+  kind: "translation" | "tts" = "translation",
+): { status: number; message: string } {
   const errObj = err as { status?: number; message?: string };
   const rawMsg = errObj?.message || "Unexpected translation error.";
   const msg = extractReadableErrorMessage(rawMsg);
@@ -254,13 +257,19 @@ function formatApiError(err: unknown): { status: number; message: string } {
   if (status === 429 || msg.includes("RESOURCE_EXHAUSTED")) {
     return {
       status: 429,
-      message: "Translation quota temporarily reached. Please wait a moment and try again.",
+      message:
+        kind === "tts"
+          ? "Voice audio quota temporarily reached. Please wait a moment and try again."
+          : "Translation quota temporarily reached. Please wait a moment and try again.",
     };
   }
   if (status === 503 || msg.includes("high demand")) {
     return {
       status: 503,
-      message: "Translation model is temporarily busy. Please tap Translate again.",
+      message:
+        kind === "tts"
+          ? "Voice audio service is temporarily busy. Please try again."
+          : "Translation model is temporarily busy. Please tap Translate again.",
     };
   }
   return { status, message: msg };
@@ -479,12 +488,52 @@ async function startServer() {
     }
   });
 
+  const ttsCache = new Map<string, { audioBase64: string; mimeType: string }>();
+
+  async function generateTtsAudio(
+    model: "gemini-3.8-flash-lite-tts" | "gemini-3.8-flash-tts",
+    spokenPrompt: string,
+    style: string,
+  ) {
+    return await ttsAi.models.generateContent({
+      model,
+      contents: [
+        {
+          role: "user",
+          parts: [
+            {
+              text: spokenPrompt,
+              speechMetadata: {
+                style,
+              },
+            },
+          ],
+        },
+      ],
+      config: {
+        responseModalities: ["AUDIO"],
+        speechConfig: {
+          voiceConfig: {
+            prebuiltVoiceConfig: { voiceName: "Kore" },
+          },
+        },
+      },
+    });
+  }
+
   app.post("/api/tts", async (req, res) => {
     if (!ensureApiKeyConfigured(res)) return;
 
     const { text, language = "th", phonetic = "" } = req.body ?? {};
     if (typeof text !== "string" || !text.trim()) {
       res.status(400).json({ error: "Text is required for speech playback." });
+      return;
+    }
+
+    const cacheKey = `${language}:${text.trim()}`;
+    const cached = ttsCache.get(cacheKey);
+    if (cached) {
+      res.json(cached);
       return;
     }
 
@@ -499,32 +548,25 @@ async function startServer() {
         : "Clear, gentle Southeast Asian Pa'O speaker, articulate syllable pacing";
 
     try {
-      const response = await withRetry(() =>
-        ttsAi.models.generateContent({
-          model: "gemini-3.8-flash-lite-tts",
-          contents: [
-            {
-              role: "user",
-              parts: [
-                {
-                  text: spokenPrompt,
-                  speechMetadata: {
-                    style,
-                  },
-                },
-              ],
-            },
-          ],
-          config: {
-            responseModalities: ["AUDIO"],
-            speechConfig: {
-              voiceConfig: {
-                prebuiltVoiceConfig: { voiceName: "Kore" },
-              },
-            },
-          },
-        }),
-      );
+      let response;
+      try {
+        response = await withRetry(() =>
+          generateTtsAudio("gemini-3.8-flash-lite-tts", spokenPrompt, style),
+        );
+      } catch (primaryErr: unknown) {
+        const status = (primaryErr as { status?: number })?.status;
+        const msg = (primaryErr as { message?: string })?.message || "";
+        const shouldFallback =
+          status === 429 ||
+          status === 503 ||
+          status === 500 ||
+          msg.includes("RESOURCE_EXHAUSTED") ||
+          msg.includes("UNAVAILABLE");
+        if (!shouldFallback) {
+          throw primaryErr;
+        }
+        response = await generateTtsAudio("gemini-3.8-flash-tts", spokenPrompt, style);
+      }
 
       const base64Audio = response.candidates?.[0]?.content?.parts?.[0]?.inlineData?.data;
       if (!base64Audio) {
@@ -532,12 +574,19 @@ async function startServer() {
         return;
       }
 
-      res.json({
+      const payload = {
         audioBase64: base64Audio,
         mimeType: "audio/wav",
-      });
+      };
+      if (ttsCache.size >= 100) {
+        const oldestKey = ttsCache.keys().next().value;
+        if (oldestKey) ttsCache.delete(oldestKey);
+      }
+      ttsCache.set(cacheKey, payload);
+
+      res.json(payload);
     } catch (err) {
-      const formatted = formatApiError(err);
+      const formatted = formatApiError(err, "tts");
       res.status(formatted.status).json({ error: formatted.message });
     }
   });
