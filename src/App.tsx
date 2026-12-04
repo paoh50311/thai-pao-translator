@@ -29,7 +29,7 @@ import { TranslationOutput } from "./components/TranslationOutput";
 import { VoiceInputPanel } from "./components/VoiceInputPanel";
 import { usePWAInstall } from "./hooks/usePWAInstall";
 import { ThemeMode, useTheme } from "./hooks/useTheme";
-import { postApiJson } from "./lib/api";
+import { apiUrl, postApiJson } from "./lib/api";
 import {
   APK_DOWNLOAD_URL,
   APP_PUBLIC_URL,
@@ -142,6 +142,10 @@ export default function App() {
       // Ignore storage quota errors
     }
   }, [history]);
+
+  useEffect(() => {
+    fetch(apiUrl("/api/health")).catch(() => {});
+  }, []);
 
   const recordHistory = (
     usedMode: InputMode,

@@ -209,14 +209,14 @@ async function generateTranslationWithFallback(
   const candidates: Array<{ model: "gemini-3.1-flash-lite" | "gemini-4-hydrogen"; level: ThinkingLevel; timeoutMs: number }> =
     preferFastLite
       ? [
-          { model: "gemini-3.1-flash-lite", level: ThinkingLevel.MINIMAL, timeoutMs: 22000 },
-          { model: "gemini-4-hydrogen", level: ThinkingLevel.LOW, timeoutMs: 25000 },
-          { model: "gemini-3.1-flash-lite", level: ThinkingLevel.MINIMAL, timeoutMs: 25000 },
+          { model: "gemini-3.1-flash-lite", level: ThinkingLevel.MINIMAL, timeoutMs: 12000 },
+          { model: "gemini-4-hydrogen", level: ThinkingLevel.LOW, timeoutMs: 12000 },
+          { model: "gemini-3.1-flash-lite", level: ThinkingLevel.MINIMAL, timeoutMs: 14000 },
         ]
       : [
-          { model: "gemini-4-hydrogen", level: ThinkingLevel.LOW, timeoutMs: 25000 },
-          { model: "gemini-3.1-flash-lite", level: ThinkingLevel.MINIMAL, timeoutMs: 25000 },
-          { model: "gemini-3.1-flash-lite", level: ThinkingLevel.MINIMAL, timeoutMs: 25000 },
+          { model: "gemini-4-hydrogen", level: ThinkingLevel.LOW, timeoutMs: 12000 },
+          { model: "gemini-3.1-flash-lite", level: ThinkingLevel.MINIMAL, timeoutMs: 12000 },
+          { model: "gemini-3.1-flash-lite", level: ThinkingLevel.MINIMAL, timeoutMs: 14000 },
         ];
 
   let lastErr: unknown;

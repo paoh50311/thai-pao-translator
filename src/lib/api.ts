@@ -4,18 +4,30 @@ export function apiUrl(path: string): string {
   return `${API_BASE}${path}`;
 }
 
+const REQUEST_TIMEOUT_MS = 30000;
+
 export async function postApiJson<T>(
   path: string,
   body: Record<string, unknown>,
   fallbackMessage: string
 ): Promise<T> {
   const sendOnce = async () => {
+    const controller = new AbortController();
+    let timer: number | undefined;
     try {
-      return await fetch(apiUrl(path), {
+      const fetchPromise = fetch(apiUrl(path), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(body),
+        signal: controller.signal,
       });
+      const timeoutPromise = new Promise<never>((_, reject) => {
+        timer = window.setTimeout(() => {
+          controller.abort();
+          reject(new Error("REQUEST_TIMEOUT"));
+        }, REQUEST_TIMEOUT_MS);
+      });
+      return await Promise.race([fetchPromise, timeoutPromise]);
     } catch (err) {
       const raw =
         err instanceof Error
@@ -23,6 +35,11 @@ export async function postApiJson<T>(
           : typeof err === "string"
             ? err
             : "";
+      if (raw === "REQUEST_TIMEOUT" || raw.includes("aborted") || raw.includes("AbortError")) {
+        throw new Error(
+          "Translation request timed out. The server may be waking up — please tap Translate again."
+        );
+      }
       if (
         raw.includes("Failed to fetch") ||
         raw.includes("NetworkError") ||
@@ -39,6 +56,10 @@ export async function postApiJson<T>(
         );
       }
       throw new Error(raw || fallbackMessage);
+    } finally {
+      if (timer !== undefined) {
+        window.clearTimeout(timer);
+      }
     }
   };
 
