@@ -4,6 +4,7 @@ import {
   Camera,
   Check,
   Copy,
+  Download,
   Eraser,
   Loader2,
   Mail,
@@ -18,11 +19,11 @@ import { TranslationOutput } from "./components/TranslationOutput";
 import { VoiceInputPanel } from "./components/VoiceInputPanel";
 import { postApiJson } from "./lib/api";
 import {
+  APK_DOWNLOAD_URL,
   APP_PUBLIC_URL,
   CONTACT_EMAIL,
   canTriggerNativeOrWebShare,
   copyTextToClipboard,
-  formatTranslationShareText,
   shareContent,
   shareViaMessenger,
 } from "./lib/share";
@@ -57,6 +58,7 @@ export default function App() {
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [shareFeedback, setShareFeedback] = useState<string | null>(null);
+  const [apkCopied, setApkCopied] = useState(false);
   const [emailCopied, setEmailCopied] = useState(false);
 
   const [phraseFilter, setPhraseFilter] = useState<(typeof PHRASE_CATEGORIES)[number]>("All");
@@ -227,33 +229,20 @@ export default function App() {
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
-  const getAppSharePayload = () => {
-    if (result?.translatedText) {
-      return {
-        title: "Thai-PaO Translator",
-        text: formatTranslationShareText(
-          result.sourceText,
-          result.translatedText,
-          result.phonetic
-        ),
-        url: APP_PUBLIC_URL,
-      };
-    }
-    return {
-      title: "Thai-PaO Translator",
-      text: "Thai-PaO (ไทย ↔ ပအိုဝ်ႏ) bidirectional translator for text, camera photos, and voice.",
-      url: APP_PUBLIC_URL,
-    };
-  };
+  const getAppSharePayload = () => ({
+    title: "Thai-PaO Translator (Android APK & Web)",
+    text: `Thai-PaO (ไทย ↔ ပအိုဝ်ႏ) bidirectional translator for text, camera photos, and voice.\nDownload Android APK: ${APK_DOWNLOAD_URL}\nOpen Web App: ${APP_PUBLIC_URL}`,
+    url: APK_DOWNLOAD_URL,
+  });
 
   const handleShareApp = async () => {
     const payload = getAppSharePayload();
     const outcome = await shareContent({
       ...payload,
-      dialogTitle: "Share Thai-PaO Translator",
+      dialogTitle: "Share Thai-PaO App & APK Download",
     });
     if (outcome === "copied") {
-      setShareFeedback("App link copied to clipboard.");
+      setShareFeedback("App & APK download link copied to clipboard.");
       window.setTimeout(() => setShareFeedback(null), 2600);
     }
   };
@@ -265,8 +254,16 @@ export default function App() {
     const payload = getAppSharePayload();
     const outcome = await shareViaMessenger(payload);
     if (outcome === "copied") {
-      setShareFeedback("Copied share text — paste it in Facebook Messenger.");
+      setShareFeedback("Copied APK & app link — paste it in Facebook Messenger.");
       window.setTimeout(() => setShareFeedback(null), 3200);
+    }
+  };
+
+  const handleCopyApkLink = async () => {
+    const ok = await copyTextToClipboard(APK_DOWNLOAD_URL);
+    if (ok) {
+      setApkCopied(true);
+      window.setTimeout(() => setApkCopied(false), 2200);
     }
   };
 
@@ -365,21 +362,33 @@ export default function App() {
               </p>
             </div>
 
-            <div className="flex items-center gap-1 p-1 bg-slate-200/70 rounded-xl self-start md:self-auto">
-              {(["polite", "natural", "casual"] as ToneMode[]).map((t) => (
-                <button
-                  key={t}
-                  type="button"
-                  onClick={() => setTone(t)}
-                  className={`min-h-[36px] px-3 py-1.5 rounded-lg text-xs font-medium capitalize transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-teal-700 ${
-                    tone === t
-                      ? "bg-white text-slate-900 shadow-sm"
-                      : "text-slate-600 hover:text-slate-900"
-                  }`}
-                >
-                  {t}
-                </button>
-              ))}
+            <div className="flex flex-wrap items-center gap-2 self-start md:self-auto">
+              <a
+                href={APK_DOWNLOAD_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="min-h-[40px] px-3.5 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-800 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 flex items-center gap-1.5 focus-visible:outline-2 focus-visible:outline-teal-700"
+              >
+                <Download className="w-3.5 h-3.5 text-teal-700" />
+                <span>Download APK</span>
+              </a>
+
+              <div className="flex items-center gap-1 p-1 bg-slate-200/70 rounded-xl">
+                {(["polite", "natural", "casual"] as ToneMode[]).map((t) => (
+                  <button
+                    key={t}
+                    type="button"
+                    onClick={() => setTone(t)}
+                    className={`min-h-[36px] px-3 py-1.5 rounded-lg text-xs font-medium capitalize transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-teal-700 ${
+                      tone === t
+                        ? "bg-white text-slate-900 shadow-sm"
+                        : "text-slate-600 hover:text-slate-900"
+                    }`}
+                  >
+                    {t}
+                  </button>
+                ))}
+              </div>
             </div>
           </div>
 
@@ -701,18 +710,28 @@ export default function App() {
         </section>
         <section id="contact" className="pt-4 border-t border-slate-200 space-y-4">
           <div className="space-y-1">
-            <h2 className="text-xl font-bold text-slate-900">Share &amp; Contact</h2>
+            <h2 className="text-xl font-bold text-slate-900">Download, Share &amp; Contact</h2>
             <p className="text-xs text-slate-500">
-              Share Thai-PaO Translator with friends or reach out with feedback and vocabulary suggestions.
+              Download the Android APK, share the download link with others, or contact us with feedback.
             </p>
           </div>
 
           <div className="bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 flex flex-col gap-4">
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+              <a
+                href={APK_DOWNLOAD_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="min-h-[46px] px-4 py-2.5 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-sm font-semibold transition-colors whitespace-nowrap shrink-0 flex items-center justify-center gap-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
+              >
+                <Download className="w-4 h-4" />
+                <span>Download APK</span>
+              </a>
+
               <button
                 type="button"
                 onClick={handleShareApp}
-                className="min-h-[46px] px-4 py-2.5 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-sm font-semibold transition-colors whitespace-nowrap shrink-0 flex items-center justify-center gap-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
+                className="min-h-[46px] px-4 py-2.5 rounded-xl border border-teal-200 bg-teal-50/70 hover:bg-teal-100/70 text-teal-900 text-sm font-semibold transition-colors whitespace-nowrap shrink-0 flex items-center justify-center gap-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
               >
                 <Share2 className="w-4 h-4" />
                 <span>Share App</span>
@@ -743,6 +762,39 @@ export default function App() {
                 {shareFeedback}
               </p>
             )}
+
+            <div className="pt-3 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-slate-600">
+              <div className="flex items-center gap-2 min-w-0">
+                <Download className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                <span className="text-slate-500 shrink-0">Android APK Link:</span>
+                <a
+                  href={APK_DOWNLOAD_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="font-mono-tabular font-medium text-teal-800 hover:underline truncate"
+                >
+                  Thai-PaO-debug.apk
+                </a>
+              </div>
+
+              <button
+                type="button"
+                onClick={handleCopyApkLink}
+                className="self-start sm:self-auto min-h-[36px] px-3 py-1 rounded-lg border border-slate-200 hover:bg-slate-50 text-slate-700 font-medium transition-colors whitespace-nowrap shrink-0 flex items-center gap-1.5"
+              >
+                {apkCopied ? (
+                  <>
+                    <Check className="w-3.5 h-3.5 text-teal-700" />
+                    <span className="text-teal-700">APK link copied</span>
+                  </>
+                ) : (
+                  <>
+                    <Copy className="w-3.5 h-3.5" />
+                    <span>Copy APK link</span>
+                  </>
+                )}
+              </button>
+            </div>
 
             <div className="pt-3 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-slate-600">
               <div className="flex items-center gap-2 min-w-0">
@@ -781,12 +833,22 @@ export default function App() {
       <footer className="border-t border-slate-200 bg-white mt-12">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 py-5 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-500">
           <span>Thai-PaO Translator · ไทย ↔ ပအိုဝ်ႏ</span>
-          <a
-            href={`mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent("Thai-PaO Translator")}`}
-            className="text-slate-600 hover:text-teal-800 hover:underline underline-offset-2 font-mono-tabular"
-          >
-            {CONTACT_EMAIL}
-          </a>
+          <div className="flex items-center gap-4">
+            <a
+              href={APK_DOWNLOAD_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-teal-800 hover:underline underline-offset-2 font-medium whitespace-nowrap"
+            >
+              Download Android APK
+            </a>
+            <a
+              href={`mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent("Thai-PaO Translator")}`}
+              className="text-slate-600 hover:text-teal-800 hover:underline underline-offset-2 font-mono-tabular"
+            >
+              {CONTACT_EMAIL}
+            </a>
+          </div>
         </div>
       </footer>
     </div>
