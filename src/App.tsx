@@ -10,6 +10,8 @@ import {
   Copy,
   Download,
   Eraser,
+  ExternalLink,
+  Info,
   Loader2,
   Mail,
   Menu,
@@ -34,6 +36,7 @@ import {
   APK_DOWNLOAD_URL,
   APP_PUBLIC_URL,
   CONTACT_EMAIL,
+  CONTACT_FACEBOOK_URL,
   canTriggerNativeOrWebShare,
   copyTextToClipboard,
   shareContent,
@@ -78,7 +81,7 @@ function saveCachedTranslation(key: string, value: TranslationResult) {
   }
 }
 
-type AppSection = "translator" | "phrasebook" | "history" | "script" | "share";
+type AppSection = "translator" | "phrasebook" | "history" | "script" | "share" | "contact" | "about";
 
 const MODE_TABS: {
   id: InputMode;
@@ -118,6 +121,7 @@ export default function App() {
   const [shareFeedback, setShareFeedback] = useState<string | null>(null);
   const [apkCopied, setApkCopied] = useState(false);
   const [emailCopied, setEmailCopied] = useState(false);
+  const [facebookCopied, setFacebookCopied] = useState(false);
   const [showIOSInstallGuide, setShowIOSInstallGuide] = useState(false);
 
   const { theme, setTheme } = useTheme();
@@ -350,6 +354,14 @@ export default function App() {
     }
   };
 
+  const handleCopyFacebook = async () => {
+    const ok = await copyTextToClipboard(CONTACT_FACEBOOK_URL);
+    if (ok) {
+      setFacebookCopied(true);
+      window.setTimeout(() => setFacebookCopied(false), 2000);
+    }
+  };
+
   const navigateSection = (section: AppSection) => {
     setActiveSection(section);
     setIsMenuOpen(false);
@@ -468,7 +480,9 @@ export default function App() {
                         icon: Clock,
                       },
                       { id: "script", label: "Script Guide", icon: BookMarked },
-                      { id: "share", label: "Download, Share & Contact", icon: Share2 },
+                      { id: "share", label: "Download & Share", icon: Share2 },
+                      { id: "contact", label: "Contact Us", icon: Mail },
+                      { id: "about", label: "About Us", icon: Info },
                     ] as const
                   ).map((item) => {
                     const Icon = item.icon;
@@ -988,7 +1002,7 @@ export default function App() {
                 <span>Back</span>
               </button>
               <h2 className="text-base font-bold text-slate-900 dark:text-white truncate">
-                Download, Share &amp; Contact
+                Download &amp; Share
               </h2>
             </div>
 
@@ -1142,6 +1156,221 @@ export default function App() {
                     </>
                   )}
                 </button>
+              </div>
+              <div className="pt-2 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2 text-xs">
+                <a
+                  href={CONTACT_FACEBOOK_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="font-medium text-blue-700 dark:text-blue-400 hover:underline flex items-center gap-1.5 truncate"
+                >
+                  <ExternalLink className="w-3.5 h-3.5 shrink-0" />
+                  <span className="truncate">Facebook</span>
+                </a>
+                <button
+                  type="button"
+                  onClick={handleCopyFacebook}
+                  className="min-h-[36px] px-3 py-1 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 font-medium whitespace-nowrap shrink-0 flex items-center gap-1.5"
+                >
+                  {facebookCopied ? (
+                    <>
+                      <Check className="w-3.5 h-3.5 text-teal-700 dark:text-teal-400" />
+                      <span className="text-teal-700 dark:text-teal-400">Copied</span>
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="w-3.5 h-3.5" />
+                      <span>Copy link</span>
+                    </>
+                  )}
+                </button>
+              </div>
+            </div>
+          </section>
+        )}
+
+        {activeSection === "contact" && (
+          <section id="contact-us" className="space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <button
+                type="button"
+                onClick={() => navigateSection("translator")}
+                className="min-h-[38px] px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-semibold text-slate-700 dark:text-slate-200 flex items-center gap-1.5 whitespace-nowrap shrink-0"
+              >
+                <ArrowLeft className="w-3.5 h-3.5" />
+                <span>Back</span>
+              </button>
+              <h2 className="text-base font-bold text-slate-900 dark:text-white truncate">
+                Contact Us
+              </h2>
+            </div>
+
+            <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 sm:p-5 space-y-3.5">
+              <div className="space-y-2">
+                <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">
+                  Facebook
+                </p>
+                <a
+                  href={CONTACT_FACEBOOK_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="w-full min-h-[44px] px-4 py-2.5 rounded-xl bg-[#1877F2] hover:bg-[#166FE5] text-white text-sm font-semibold transition-colors flex items-center justify-between gap-2"
+                >
+                  <span className="flex items-center gap-2.5 min-w-0">
+                    <svg
+                      viewBox="0 0 24 24"
+                      fill="currentColor"
+                      className="w-4 h-4 shrink-0"
+                      aria-hidden="true"
+                    >
+                      <path d="M22 12.06C22 6.5 17.52 2 12 2S2 6.5 2 12.06c0 5.02 3.66 9.18 8.44 9.94v-7.03H7.9v-2.91h2.54V9.84c0-2.52 1.49-3.91 3.78-3.91 1.09 0 2.24.2 2.24.2v2.47h-1.26c-1.24 0-1.63.78-1.63 1.57v1.89h2.78l-.44 2.91h-2.34V22c4.78-.76 8.44-4.92 8.44-9.94Z" />
+                    </svg>
+                    <span className="truncate">Open Facebook</span>
+                  </span>
+                  <ExternalLink className="w-4 h-4 shrink-0 opacity-90" />
+                </a>
+                <div className="flex items-center justify-between gap-2 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200/80 dark:border-slate-700/80 px-3 py-2 text-xs">
+                  <a
+                    href={CONTACT_FACEBOOK_URL}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="font-mono-tabular text-blue-700 dark:text-blue-400 hover:underline truncate"
+                  >
+                    {CONTACT_FACEBOOK_URL}
+                  </a>
+                  <button
+                    type="button"
+                    onClick={handleCopyFacebook}
+                    className="min-h-[32px] px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 font-medium whitespace-nowrap shrink-0 flex items-center gap-1.5"
+                  >
+                    {facebookCopied ? (
+                      <>
+                        <Check className="w-3.5 h-3.5 text-teal-700 dark:text-teal-400" />
+                        <span className="text-teal-700 dark:text-teal-400">Copied</span>
+                      </>
+                    ) : (
+                      <>
+                        <Copy className="w-3.5 h-3.5" />
+                        <span>Copy</span>
+                      </>
+                    )}
+                  </button>
+                </div>
+              </div>
+
+              <div className="pt-3 border-t border-slate-100 dark:border-slate-800 space-y-2">
+                <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">
+                  Email
+                </p>
+                <a
+                  href={`mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent("Thai-PaO Translator")}`}
+                  className="w-full min-h-[44px] px-4 py-2.5 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-sm font-semibold transition-colors flex items-center justify-between gap-2"
+                >
+                  <span className="flex items-center gap-2.5 min-w-0">
+                    <Mail className="w-4 h-4 shrink-0" />
+                    <span className="truncate">Send Email</span>
+                  </span>
+                  <ExternalLink className="w-4 h-4 shrink-0 opacity-90" />
+                </a>
+                <div className="flex items-center justify-between gap-2 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200/80 dark:border-slate-700/80 px-3 py-2 text-xs">
+                  <a
+                    href={`mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent("Thai-PaO Translator")}`}
+                    className="font-mono-tabular text-teal-800 dark:text-teal-300 hover:underline truncate"
+                  >
+                    {CONTACT_EMAIL}
+                  </a>
+                  <button
+                    type="button"
+                    onClick={handleCopyEmail}
+                    className="min-h-[32px] px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 font-medium whitespace-nowrap shrink-0 flex items-center gap-1.5"
+                  >
+                    {emailCopied ? (
+                      <>
+                        <Check className="w-3.5 h-3.5 text-teal-700 dark:text-teal-400" />
+                        <span className="text-teal-700 dark:text-teal-400">Copied</span>
+                      </>
+                    ) : (
+                      <>
+                        <Copy className="w-3.5 h-3.5" />
+                        <span>Copy</span>
+                      </>
+                    )}
+                  </button>
+                </div>
+              </div>
+            </div>
+          </section>
+        )}
+
+        {activeSection === "about" && (
+          <section id="about-us" className="space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <button
+                type="button"
+                onClick={() => navigateSection("translator")}
+                className="min-h-[38px] px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-semibold text-slate-700 dark:text-slate-200 flex items-center gap-1.5 whitespace-nowrap shrink-0"
+              >
+                <ArrowLeft className="w-3.5 h-3.5" />
+                <span>Back</span>
+              </button>
+              <h2 className="text-base font-bold text-slate-900 dark:text-white truncate">
+                About Us
+              </h2>
+            </div>
+
+            <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 sm:p-5 space-y-4">
+              <div className="flex items-center gap-3 pb-3 border-b border-slate-100 dark:border-slate-800">
+                <div className="w-10 h-10 rounded-xl bg-teal-50 dark:bg-teal-950/60 border border-teal-200/80 dark:border-teal-800/70 flex items-center justify-center text-teal-700 dark:text-teal-400 shrink-0">
+                  <Info className="w-5 h-5" />
+                </div>
+                <div className="min-w-0">
+                  <h3 className="text-base font-bold text-slate-900 dark:text-white font-display truncate">
+                    Thai-PaO Translator
+                  </h3>
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                    ไทย ↔ ပအိုဝ်ႏ
+                  </p>
+                </div>
+              </div>
+
+              <div className="rounded-xl bg-teal-50/50 dark:bg-teal-950/30 border border-teal-100 dark:border-teal-900/60 p-4">
+                <p className="script-pao text-sm sm:text-base text-slate-800 dark:text-slate-100 break-words">
+                  ကားကအဝ်ႏမင်္ဂလာႏဒျာႏသြ ယိုနဝ်ꩻခွေသွဥ်း(ခွန်းအေးထွန်း)ထွင်ႏလွေꩻဖေႏလိုꩻကတွိုႏလွဥ်စဒါႏထုဲင်ႏသားအတာႏတလꩻဒါႏတဝ်းဒွိုန်းထုဲင်ႏငဝ်းငွါသားဖုံႏနဝ်ꩻမꩻဖေႏနေးကသေနာႏယိုꩻယိုꩻနဝ်ꩻခွေသွဥ်းထွင်ႏသနယ်သြ ကားကအဝ်ႏကေꩻဇူꩻတင်ႏငါႏသြ
+                </p>
+              </div>
+
+              <div className="pt-2 border-t border-slate-100 dark:border-slate-800 space-y-2.5 text-xs">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-slate-500 dark:text-slate-400">Developer</span>
+                  <span className="script-pao font-semibold text-slate-900 dark:text-white">
+                    ခွန်းအေးထွန်း
+                  </span>
+                </div>
+                <div className="flex items-center justify-between gap-2">
+                  <a
+                    href={`mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent("Thai-PaO Translator")}`}
+                    className="font-mono-tabular font-medium text-teal-800 dark:text-teal-300 hover:underline truncate"
+                  >
+                    {CONTACT_EMAIL}
+                  </a>
+                  <button
+                    type="button"
+                    onClick={handleCopyEmail}
+                    className="min-h-[34px] px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 font-medium whitespace-nowrap shrink-0 flex items-center gap-1.5"
+                  >
+                    {emailCopied ? (
+                      <>
+                        <Check className="w-3.5 h-3.5 text-teal-700 dark:text-teal-400" />
+                        <span className="text-teal-700 dark:text-teal-400">Copied</span>
+                      </>
+                    ) : (
+                      <>
+                        <Copy className="w-3.5 h-3.5" />
+                        <span>Copy email</span>
+                      </>
+                    )}
+                  </button>
+                </div>
               </div>
             </div>
           </section>
