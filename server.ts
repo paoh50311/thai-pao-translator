@@ -412,6 +412,112 @@ async function startServer() {
     res.json({ ok: true });
   });
 
+  type AppVersionPayload = {
+    versionName: string | null;
+    versionCode: number | null;
+    apkUrl: string;
+    releaseUrl: string;
+    apkSizeBytes: number | null;
+    publishedAt: string | null;
+  };
+  const DEFAULT_APK_URL =
+    "https://github.com/paoh50311/thai-pao-translator/releases/download/latest/Thai-PaO.apk";
+  const DEFAULT_RELEASE_URL =
+    "https://github.com/paoh50311/thai-pao-translator/releases/tag/latest";
+  const VERSION_JSON_URL =
+    "https://github.com/paoh50311/thai-pao-translator/releases/download/latest/version.json";
+  const RELEASE_API_URL =
+    "https://api.github.com/repos/paoh50311/thai-pao-translator/releases/tags/latest";
+
+  let versionCache: { data: AppVersionPayload; fetchedAt: number } | null = null;
+
+  app.get("/api/app-version", async (req, res) => {
+    const forceFresh = req.query.fresh === "1";
+    const now = Date.now();
+    const minAge = forceFresh ? 15_000 : 120_000;
+    if (versionCache && now - versionCache.fetchedAt < minAge) {
+      res.json(versionCache.data);
+      return;
+    }
+
+    const fetchWithTimeout = async (url: string, headers: Record<string, string>) => {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 8000);
+      try {
+        return await fetch(url, { headers, redirect: "follow", signal: controller.signal });
+      } finally {
+        clearTimeout(timer);
+      }
+    };
+
+    try {
+      const vjResp = await fetchWithTimeout(VERSION_JSON_URL, {
+        Accept: "application/json",
+        "User-Agent": "thai-pao-translator",
+      });
+      if (vjResp.ok) {
+        const raw = (await vjResp.json()) as Partial<AppVersionPayload>;
+        const data: AppVersionPayload = {
+          versionName: typeof raw.versionName === "string" ? raw.versionName : null,
+          versionCode: typeof raw.versionCode === "number" ? raw.versionCode : null,
+          apkUrl: typeof raw.apkUrl === "string" ? raw.apkUrl : DEFAULT_APK_URL,
+          releaseUrl: typeof raw.releaseUrl === "string" ? raw.releaseUrl : DEFAULT_RELEASE_URL,
+          apkSizeBytes: typeof raw.apkSizeBytes === "number" ? raw.apkSizeBytes : null,
+          publishedAt: typeof raw.publishedAt === "string" ? raw.publishedAt : null,
+        };
+        versionCache = { data, fetchedAt: now };
+        res.json(data);
+        return;
+      }
+    } catch {
+      // Fall back to GitHub Releases API below
+    }
+
+    try {
+      const ghResp = await fetchWithTimeout(RELEASE_API_URL, {
+        Accept: "application/vnd.github+json",
+        "User-Agent": "thai-pao-translator",
+      });
+      if (ghResp.ok) {
+        const rel = (await ghResp.json()) as {
+          html_url?: string;
+          published_at?: string;
+          assets?: Array<{
+            name?: string;
+            size?: number;
+            updated_at?: string;
+            browser_download_url?: string;
+          }>;
+        };
+        const apkAsset =
+          rel.assets?.find((a) => a.name === "Thai-PaO.apk") ??
+          rel.assets?.find((a) => a.name?.endsWith(".apk"));
+        const data: AppVersionPayload = {
+          versionName: null,
+          versionCode: null,
+          apkUrl: apkAsset?.browser_download_url || DEFAULT_APK_URL,
+          releaseUrl: rel.html_url || DEFAULT_RELEASE_URL,
+          apkSizeBytes: typeof apkAsset?.size === "number" ? apkAsset.size : null,
+          publishedAt: apkAsset?.updated_at || rel.published_at || null,
+        };
+        versionCache = { data, fetchedAt: now };
+        res.json(data);
+        return;
+      }
+    } catch {
+      // Return cached value if available or graceful fallback
+    }
+
+    if (versionCache) {
+      res.json(versionCache.data);
+      return;
+    }
+
+    res.status(503).json({
+      error: "Unable to check for updates right now. Please try again shortly.",
+    });
+  });
+
   const translationCache = new Map<string, TranslationResult>();
 
   app.post("/api/translate-text", async (req, res) => {

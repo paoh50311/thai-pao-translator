@@ -44,6 +44,8 @@ jobs:
       - name: Build web assets for APK
         env:
           VITE_API_BASE_URL: ${{ vars.APP_API_URL || 'https://thai-pao.ai.studio' }}
+          VITE_APP_VERSION: 1.0.${{ github.run_number }}
+          VITE_APP_BUILD_NUMBER: ${{ github.run_number }}
         run: |
           npm run build
           rm -rf dist/assets/aistudio
@@ -123,6 +125,18 @@ jobs:
           test -f android/app/build/outputs/apk/release/app-release.apk
           cp android/app/build/outputs/apk/release/app-release.apk Thai-PaO.apk
           cp android/app/build/outputs/apk/release/app-release.apk Thai-PaO-debug.apk
+          APK_SIZE=$(stat -c%s Thai-PaO.apk)
+          PUBLISHED_AT=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+          cat > version.json <<EOF
+          {
+            "versionName": "1.0.${{ github.run_number }}",
+            "versionCode": ${{ github.run_number }},
+            "apkUrl": "https://github.com/paoh50311/thai-pao-translator/releases/download/latest/Thai-PaO.apk",
+            "releaseUrl": "https://github.com/paoh50311/thai-pao-translator/releases/tag/latest",
+            "apkSizeBytes": ${APK_SIZE},
+            "publishedAt": "${PUBLISHED_AT}"
+          }
+          EOF
 
       - name: Upload Release APK artifact
         uses: actions/upload-artifact@v4
@@ -137,7 +151,7 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           if gh release view latest >/dev/null 2>&1; then
-            gh release upload latest Thai-PaO.apk Thai-PaO-debug.apk --clobber
+            gh release upload latest Thai-PaO.apk Thai-PaO-debug.apk version.json --clobber
           else
-            gh release create latest Thai-PaO.apk Thai-PaO-debug.apk --title "Thai-PaO Latest APK" --notes "Signed Release Android APK build for Thai-PaO Translator."
+            gh release create latest Thai-PaO.apk Thai-PaO-debug.apk version.json --title "Thai-PaO Latest APK" --notes "Signed Release Android APK build for Thai-PaO Translator."
           fi

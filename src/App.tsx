@@ -19,6 +19,7 @@ import {
   Mic,
   Monitor,
   Moon,
+  RefreshCw,
   Share2,
   Smartphone,
   Sun,
@@ -42,6 +43,15 @@ import {
   shareContent,
   shareViaMessenger,
 } from "./lib/share";
+import {
+  CURRENT_APP_VERSION,
+  IS_NATIVE_ANDROID,
+  UpdateCheckResult,
+  activateWaitingWebUpdate,
+  checkForAppUpdate,
+  formatApkSize,
+  formatReleaseDate,
+} from "./lib/updater";
 import { PHRASEBOOK_ENTRIES, SCRIPT_REFERENCE } from "./data/phrasebook";
 import {
   HistoryItem,
@@ -81,7 +91,15 @@ function saveCachedTranslation(key: string, value: TranslationResult) {
   }
 }
 
-type AppSection = "translator" | "phrasebook" | "history" | "script" | "share" | "contact" | "about";
+type AppSection =
+  | "translator"
+  | "phrasebook"
+  | "history"
+  | "script"
+  | "share"
+  | "contact"
+  | "about"
+  | "update";
 
 const MODE_TABS: {
   id: InputMode;
@@ -123,6 +141,9 @@ export default function App() {
   const [emailCopied, setEmailCopied] = useState(false);
   const [facebookCopied, setFacebookCopied] = useState(false);
   const [showIOSInstallGuide, setShowIOSInstallGuide] = useState(false);
+  const [updateInfo, setUpdateInfo] = useState<UpdateCheckResult | null>(null);
+  const [isCheckingUpdate, setIsCheckingUpdate] = useState(false);
+  const [updateError, setUpdateError] = useState<string | null>(null);
 
   const { theme, setTheme } = useTheme();
   const { isInstallable, isInstalled, isIOS, install: installPWA } = usePWAInstall();
@@ -149,6 +170,11 @@ export default function App() {
 
   useEffect(() => {
     fetch(apiUrl("/api/health")).catch(() => {});
+    if (IS_NATIVE_ANDROID) {
+      checkForAppUpdate(false)
+        .then((res) => setUpdateInfo(res))
+        .catch(() => {});
+    }
   }, []);
 
   const recordHistory = (
@@ -362,10 +388,28 @@ export default function App() {
     }
   };
 
+  const runUpdateCheck = async (forceFresh = true) => {
+    setIsCheckingUpdate(true);
+    setUpdateError(null);
+    try {
+      const res = await checkForAppUpdate(forceFresh);
+      setUpdateInfo(res);
+    } catch {
+      setUpdateError(
+        "Update စစ်ဆေး၍မရသေးပါ။ အင်တာနက်လိုင်း စစ်ပြီး ပြန်စမ်းကြည့်ပါ။"
+      );
+    } finally {
+      setIsCheckingUpdate(false);
+    }
+  };
+
   const navigateSection = (section: AppSection) => {
     setActiveSection(section);
     setIsMenuOpen(false);
     window.scrollTo({ top: 0, behavior: "smooth" });
+    if (section === "update") {
+      runUpdateCheck(true);
+    }
   };
 
   const quickSamples =
@@ -400,9 +444,15 @@ export default function App() {
               type="button"
               onClick={() => setIsMenuOpen(true)}
               aria-label="Open menu"
-              className="min-h-[40px] min-w-[40px] rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-100 flex items-center justify-center transition-colors shrink-0 focus-visible:outline-2 focus-visible:outline-teal-700"
+              className="relative min-h-[40px] min-w-[40px] rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-100 flex items-center justify-center transition-colors shrink-0 focus-visible:outline-2 focus-visible:outline-teal-700"
             >
               <Menu className="w-5 h-5" />
+              {updateInfo?.hasUpdate && (
+                <span
+                  aria-label="Update available"
+                  className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-emerald-500 ring-2 ring-white dark:ring-slate-800"
+                />
+              )}
             </button>
 
             <button
@@ -452,7 +502,7 @@ export default function App() {
                     Thai-PaO Menu
                   </h2>
                   <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                    ไทย ↔ ပအိုဝ်ႏ Translator
+                    ไทย ↔ ပအိုဝ်ႏ{CURRENT_APP_VERSION ? ` · v${CURRENT_APP_VERSION}` : " Translator"}
                   </p>
                 </div>
                 <button
@@ -481,25 +531,34 @@ export default function App() {
                       },
                       { id: "script", label: "Script Guide", icon: BookMarked },
                       { id: "share", label: "Download & Share", icon: Share2 },
+                      { id: "update", label: "Check for Updates", icon: RefreshCw },
                       { id: "contact", label: "Contact Us", icon: Mail },
                       { id: "about", label: "About Us", icon: Info },
                     ] as const
                   ).map((item) => {
                     const Icon = item.icon;
                     const active = activeSection === item.id;
+                    const showNew = item.id === "update" && Boolean(updateInfo?.hasUpdate);
                     return (
                       <button
                         key={item.id}
                         type="button"
                         onClick={() => navigateSection(item.id)}
-                        className={`w-full min-h-[42px] px-3 py-2 rounded-xl text-sm font-medium flex items-center gap-2.5 transition-colors whitespace-nowrap ${
+                        className={`w-full min-h-[42px] px-3 py-2 rounded-xl text-sm font-medium flex items-center justify-between gap-2 transition-colors whitespace-nowrap ${
                           active
                             ? "bg-teal-50 dark:bg-teal-950/60 text-teal-800 dark:text-teal-300 border border-teal-200/80 dark:border-teal-800/70"
                             : "text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800"
                         }`}
                       >
-                        <Icon className="w-4 h-4 shrink-0" />
-                        <span className="truncate">{item.label}</span>
+                        <span className="flex items-center gap-2.5 min-w-0">
+                          <Icon className="w-4 h-4 shrink-0" />
+                          <span className="truncate">{item.label}</span>
+                        </span>
+                        {showNew && (
+                          <span className="text-[10px] font-semibold uppercase tracking-wide px-1.5 py-0.5 rounded bg-emerald-600 text-white shrink-0">
+                            New
+                          </span>
+                        )}
                       </button>
                     );
                   })}
@@ -1371,6 +1430,167 @@ export default function App() {
                     )}
                   </button>
                 </div>
+              </div>
+            </div>
+          </section>
+        )}
+
+        {activeSection === "update" && (
+          <section id="app-update" className="space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <button
+                type="button"
+                onClick={() => navigateSection("translator")}
+                className="min-h-[38px] px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-semibold text-slate-700 dark:text-slate-200 flex items-center gap-1.5 whitespace-nowrap shrink-0"
+              >
+                <ArrowLeft className="w-3.5 h-3.5" />
+                <span>Back</span>
+              </button>
+              <h2 className="text-base font-bold text-slate-900 dark:text-white truncate">
+                App Update
+              </h2>
+            </div>
+
+            <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 sm:p-5 space-y-4">
+              <div className="flex items-start gap-3 pb-3 border-b border-slate-100 dark:border-slate-800">
+                <div
+                  className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 border ${
+                    updateInfo?.hasUpdate
+                      ? "bg-emerald-50 dark:bg-emerald-950/50 border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-400"
+                      : "bg-teal-50 dark:bg-teal-950/60 border-teal-200/80 dark:border-teal-800/70 text-teal-700 dark:text-teal-400"
+                  }`}
+                >
+                  {isCheckingUpdate ? (
+                    <Loader2 className="w-5 h-5 animate-spin" />
+                  ) : updateInfo?.isUpToDate ? (
+                    <Check className="w-5 h-5" />
+                  ) : (
+                    <RefreshCw className="w-5 h-5" />
+                  )}
+                </div>
+                <div className="min-w-0 space-y-0.5">
+                  <h3 className="text-sm sm:text-base font-bold text-slate-900 dark:text-white">
+                    {isCheckingUpdate
+                      ? "ဗားရှင်းအသစ် စစ်ဆေးနေပါသည်..."
+                      : updateInfo?.hasUpdate
+                        ? "ဗားရှင်းအသစ် ရရှိနိုင်ပါပြီ"
+                        : updateInfo?.isUpToDate
+                          ? "နောက်ဆုံးဗားရှင်း ဖြစ်နေပါပြီ"
+                          : "Thai-PaO App Update"}
+                  </h3>
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                    {isCheckingUpdate
+                      ? "GitHub Releases မှ နောက်ဆုံးဗားရှင်းကို စစ်နေပါသည်။"
+                      : updateInfo?.hasUpdate
+                        ? "အဟောင်းဖျက်စရာမလိုဘဲ APK အသစ်ကို ဒေါင်းပြီး ထပ်သွင်းနိုင်ပါသည်။"
+                        : updateInfo?.isUpToDate
+                          ? "လက်ရှိသုံးနေသော App သည် နောက်ဆုံးထွက်ဗားရှင်း ဖြစ်ပါသည်။"
+                          : IS_NATIVE_ANDROID
+                            ? "နောက်ဆုံးထွက် APK ကို တိုက်ရိုက်ဒေါင်းပြီး Update လုပ်နိုင်ပါသည်။"
+                            : "Web App သည် အလိုအလျောက် Update ဖြစ်ပြီး Android APK ကိုလည်း ဒေါင်းနိုင်ပါသည်။"}
+                  </p>
+                </div>
+              </div>
+
+              {updateError && (
+                <p className="text-xs text-rose-700 dark:text-rose-300 bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 rounded-xl px-3 py-2.5">
+                  {updateError}
+                </p>
+              )}
+
+              <div className="rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700/80 divide-y divide-slate-200/70 dark:divide-slate-700/70 text-xs">
+                <div className="px-3.5 py-2.5 flex items-center justify-between gap-2">
+                  <span className="text-slate-500 dark:text-slate-400">လက်ရှိဗားရှင်း</span>
+                  <span className="font-mono-tabular font-semibold text-slate-900 dark:text-white">
+                    {CURRENT_APP_VERSION
+                      ? `v${CURRENT_APP_VERSION}`
+                      : IS_NATIVE_ANDROID
+                        ? "Installed APK"
+                        : "Web App"}
+                  </span>
+                </div>
+                <div className="px-3.5 py-2.5 flex items-center justify-between gap-2">
+                  <span className="text-slate-500 dark:text-slate-400">နောက်ဆုံးဗားရှင်း</span>
+                  <span className="font-mono-tabular font-semibold text-teal-800 dark:text-teal-300">
+                    {isCheckingUpdate
+                      ? "..."
+                      : updateInfo?.latest.versionName
+                        ? `v${updateInfo.latest.versionName}`
+                        : "Latest Release"}
+                  </span>
+                </div>
+                {formatApkSize(updateInfo?.latest.apkSizeBytes) && (
+                  <div className="px-3.5 py-2.5 flex items-center justify-between gap-2">
+                    <span className="text-slate-500 dark:text-slate-400">APK ဖိုင်ဆိုက်</span>
+                    <span className="font-mono-tabular font-medium text-slate-700 dark:text-slate-200">
+                      {formatApkSize(updateInfo?.latest.apkSizeBytes)}
+                    </span>
+                  </div>
+                )}
+                {formatReleaseDate(updateInfo?.latest.publishedAt) && (
+                  <div className="px-3.5 py-2.5 flex items-center justify-between gap-2">
+                    <span className="text-slate-500 dark:text-slate-400">နောက်ဆုံးထွက်ချိန်</span>
+                    <span className="font-mono-tabular text-slate-700 dark:text-slate-200 text-right">
+                      {formatReleaseDate(updateInfo?.latest.publishedAt)}
+                    </span>
+                  </div>
+                )}
+              </div>
+
+              <div className="space-y-2">
+                {!IS_NATIVE_ANDROID && updateInfo?.webUpdateWaiting && (
+                  <button
+                    type="button"
+                    onClick={activateWaitingWebUpdate}
+                    className="w-full min-h-[44px] px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold transition-colors flex items-center justify-center gap-2"
+                  >
+                    <RefreshCw className="w-4 h-4" />
+                    <span>Update Web App Now</span>
+                  </button>
+                )}
+
+                <a
+                  href={updateInfo?.latest.apkUrl || APK_DOWNLOAD_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className={`w-full min-h-[44px] px-4 py-2.5 rounded-xl text-sm font-semibold transition-colors flex items-center justify-center gap-2 ${
+                    IS_NATIVE_ANDROID && updateInfo?.hasUpdate
+                      ? "bg-emerald-600 hover:bg-emerald-700 text-white"
+                      : "bg-teal-700 hover:bg-teal-800 text-white"
+                  }`}
+                >
+                  <Download className="w-4 h-4" />
+                  <span>
+                    {IS_NATIVE_ANDROID && updateInfo?.hasUpdate
+                      ? updateInfo.latest.versionName
+                        ? `Update Now (v${updateInfo.latest.versionName})`
+                        : "Update Now (Download APK)"
+                      : "Download Latest APK"}
+                  </span>
+                </a>
+
+                <button
+                  type="button"
+                  onClick={() => runUpdateCheck(true)}
+                  disabled={isCheckingUpdate}
+                  className="w-full min-h-[42px] px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 disabled:opacity-60 text-slate-800 dark:text-slate-100 text-xs sm:text-sm font-semibold transition-colors flex items-center justify-center gap-2"
+                >
+                  <RefreshCw className={`w-4 h-4 ${isCheckingUpdate ? "animate-spin" : ""}`} />
+                  <span>{isCheckingUpdate ? "Checking..." : "Check Again"}</span>
+                </button>
+              </div>
+
+              <div className="rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700/80 p-3 space-y-1.5 text-xs text-slate-700 dark:text-slate-300">
+                <p className="font-semibold text-slate-900 dark:text-white">
+                  အဟောင်းမဖျက်ဘဲ Update လုပ်နည်း
+                </p>
+                <ol className="list-decimal list-inside space-y-1 leading-relaxed">
+                  <li>အပေါ်က <strong>Update / Download APK</strong> ခလုတ်ကို နှိပ်ဒေါင်းပါ။</li>
+                  <li>ဒေါင်းပြီးဖိုင်ကို ဖွင့်၍ <strong>Update</strong> နှိပ်ပါ (History မပျက်ပါ)။</li>
+                  <li>
+                    တကယ်လို့ <strong>App not installed</strong> ပေါ်ပါက အဟောင်းကို ၁ ကြိမ်ဖျက်ပြီး ပြန်သွင်းပေးပါ။
+                  </li>
+                </ol>
               </div>
             </div>
           </section>

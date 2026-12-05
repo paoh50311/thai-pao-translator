@@ -3,7 +3,7 @@ import { Share } from "@capacitor/share";
 
 export const APP_PUBLIC_URL = "https://thai-pao.ai.studio";
 export const APK_DOWNLOAD_URL =
-  "https://github.com/paoh50311/thai-pao-translator/releases/download/latest/Thai-PaO-debug.apk";
+  "https://github.com/paoh50311/thai-pao-translator/releases/download/latest/Thai-PaO.apk";
 export const APK_RELEASES_URL =
   "https://github.com/paoh50311/thai-pao-translator/releases/tag/latest";
 export const CONTACT_EMAIL = "htunofficial9@gmail.com";
