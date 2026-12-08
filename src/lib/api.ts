@@ -4,7 +4,7 @@ export function apiUrl(path: string): string {
   return `${API_BASE}${path}`;
 }
 
-const REQUEST_TIMEOUT_MS = 30000;
+const REQUEST_TIMEOUT_MS = 40000;
 
 export async function postApiJson<T>(
   path: string,
@@ -64,7 +64,11 @@ export async function postApiJson<T>(
   };
 
   let resp = await sendOnce();
-  if (resp.status === 502 || resp.status === 503 || resp.status === 504) {
+  const contentType = resp.headers.get("content-type") || "";
+  const isGatewayError =
+    (resp.status === 502 || resp.status === 503 || resp.status === 504) &&
+    !contentType.includes("application/json");
+  if (isGatewayError) {
     await new Promise((resolve) => setTimeout(resolve, 900));
     resp = await sendOnce();
   }

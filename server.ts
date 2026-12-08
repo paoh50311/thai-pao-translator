@@ -194,10 +194,13 @@ function isModelOnCooldown(model: string): boolean {
 
 function markModelCooldown(model: string, err: unknown) {
   const status = (err as { status?: number })?.status;
-  if (status === 429) {
+  const msg = (err as { message?: string })?.message || "";
+  if (status === 429 || msg.includes("RESOURCE_EXHAUSTED")) {
     const delayMs = getRetryDelayMs(err);
     const cooldownMs = isDailyQuotaError(err) || delayMs > 60_000 ? 10 * 60_000 : 15_000;
     modelCooldownUntil.set(model, Date.now() + cooldownMs);
+  } else if (status === 503 || msg.includes("UNAVAILABLE") || msg.includes("high demand")) {
+    modelCooldownUntil.set(model, Date.now() + 20_000);
   }
 }
 
@@ -206,28 +209,41 @@ async function generateTranslationWithFallback(
   systemInstruction: string,
   preferFastLite = false,
 ) {
-  const candidates: Array<{ model: "gemini-3.1-flash-lite" | "gemini-4-hydrogen"; level: ThinkingLevel; timeoutMs: number }> =
-    preferFastLite
-      ? [
-          { model: "gemini-3.1-flash-lite", level: ThinkingLevel.MINIMAL, timeoutMs: 12000 },
-          { model: "gemini-4-hydrogen", level: ThinkingLevel.LOW, timeoutMs: 12000 },
-          { model: "gemini-3.1-flash-lite", level: ThinkingLevel.MINIMAL, timeoutMs: 14000 },
-        ]
-      : [
-          { model: "gemini-4-hydrogen", level: ThinkingLevel.LOW, timeoutMs: 12000 },
-          { model: "gemini-3.1-flash-lite", level: ThinkingLevel.MINIMAL, timeoutMs: 12000 },
-          { model: "gemini-3.1-flash-lite", level: ThinkingLevel.MINIMAL, timeoutMs: 14000 },
-        ];
+  const MAX_TOTAL_BUDGET_MS = 26_000;
+  const deadline = Date.now() + MAX_TOTAL_BUDGET_MS;
+
+  const baseCandidates: Array<{
+    model: "gemini-3.1-flash-lite" | "gemini-4-hydrogen";
+    level: ThinkingLevel;
+    maxTimeoutMs: number;
+  }> = preferFastLite
+    ? [
+        { model: "gemini-3.1-flash-lite", level: ThinkingLevel.MINIMAL, maxTimeoutMs: 9_000 },
+        { model: "gemini-4-hydrogen", level: ThinkingLevel.LOW, maxTimeoutMs: 22_000 },
+      ]
+    : [
+        { model: "gemini-4-hydrogen", level: ThinkingLevel.LOW, maxTimeoutMs: 18_000 },
+        { model: "gemini-3.1-flash-lite", level: ThinkingLevel.MINIMAL, maxTimeoutMs: 9_000 },
+      ];
+
+  const activeCandidates = baseCandidates.filter((c) => !isModelOnCooldown(c.model));
+  const candidatesToTry = activeCandidates.length > 0 ? activeCandidates : baseCandidates;
 
   let lastErr: unknown;
-  for (let i = 0; i < candidates.length; i++) {
-    const { model, level, timeoutMs } = candidates[i];
-    if (isModelOnCooldown(model)) {
-      continue;
+  for (let i = 0; i < candidatesToTry.length; i++) {
+    const remainingMs = deadline - Date.now();
+    if (remainingMs < 2_500 && lastErr) {
+      break;
     }
 
+    const { model, level, maxTimeoutMs } = candidatesToTry[i];
+    const hasNext = i < candidatesToTry.length - 1;
+    const timeoutMs = hasNext
+      ? Math.min(maxTimeoutMs, Math.max(4_000, remainingMs - 4_000))
+      : Math.min(maxTimeoutMs, Math.max(4_000, remainingMs));
+
     try {
-      return await withTimeout(
+      const response = await withTimeout(
         ai.models.generateContent({
           model,
           contents,
@@ -240,6 +256,8 @@ async function generateTranslationWithFallback(
         }),
         timeoutMs,
       );
+      modelCooldownUntil.delete(model);
+      return response;
     } catch (err: unknown) {
       lastErr = err;
       const status = (err as { status?: number })?.status;
@@ -260,27 +278,10 @@ async function generateTranslationWithFallback(
         throw err;
       }
 
-      if (i < candidates.length - 1) {
-        await new Promise((resolve) => setTimeout(resolve, status === 503 ? 900 : 350));
+      if (hasNext && deadline - Date.now() > 4_000) {
+        await new Promise((resolve) => setTimeout(resolve, 250));
       }
     }
-  }
-
-  // If all candidates were skipped due to cooldown, try gemini-3.1-flash-lite once as a last check
-  if (!lastErr) {
-    return await withTimeout(
-      ai.models.generateContent({
-        model: "gemini-3.1-flash-lite",
-        contents,
-        config: {
-          systemInstruction,
-          thinkingConfig: { thinkingLevel: ThinkingLevel.MINIMAL },
-          responseMimeType: "application/json",
-          responseSchema: translationSchema,
-        },
-      }),
-      25000,
-    );
   }
 
   throw lastErr;
@@ -301,16 +302,19 @@ async function generateAndParseTranslation(
       : "gemini-4-hydrogen";
     const fallbackLevel =
       fallbackModel === "gemini-3.1-flash-lite" ? ThinkingLevel.MINIMAL : ThinkingLevel.LOW;
-    const retryResponse = await ai.models.generateContent({
-      model: fallbackModel,
-      contents,
-      config: {
-        systemInstruction,
-        thinkingConfig: { thinkingLevel: fallbackLevel },
-        responseMimeType: "application/json",
-        responseSchema: translationSchema,
-      },
-    });
+    const retryResponse = await withTimeout(
+      ai.models.generateContent({
+        model: fallbackModel,
+        contents,
+        config: {
+          systemInstruction,
+          thinkingConfig: { thinkingLevel: fallbackLevel },
+          responseMimeType: "application/json",
+          responseSchema: translationSchema,
+        },
+      }),
+      15_000,
+    );
     return parseJsonSafely<TranslationResult>(retryResponse.text, emptyError);
   }
 }
@@ -371,13 +375,13 @@ function formatApiError(
             : "Translation rate limit reached. Please wait a few seconds and try again.",
     };
   }
-  if (status === 503 || msg.includes("high demand")) {
+  if (status === 503 || status === 504 || msg.includes("high demand") || msg.includes("timed out")) {
     return {
       status: 503,
       message:
         kind === "tts"
           ? "Voice audio service is temporarily busy. Please try again."
-          : "Translation model is temporarily busy. Please tap Translate again.",
+          : "Translation service is temporarily busy due to high demand. Please wait a moment and tap Translate again.",
     };
   }
   return { status, message: msg };
