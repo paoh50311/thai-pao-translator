@@ -30,6 +30,7 @@ import {
 import { ImageCapturePanel } from "./components/ImageCapturePanel";
 import { TranslationOutput } from "./components/TranslationOutput";
 import { VoiceInputPanel } from "./components/VoiceInputPanel";
+import { useAdMobBanner } from "./hooks/useAdMobBanner";
 import { usePWAInstall } from "./hooks/usePWAInstall";
 import { ThemeMode, useTheme } from "./hooks/useTheme";
 import { apiUrl, postApiJson } from "./lib/api";
@@ -147,6 +148,7 @@ export default function App() {
 
   const { theme, setTheme } = useTheme();
   const { isInstallable, isInstalled, isIOS, install: installPWA } = usePWAInstall();
+  const { isBannerReserved } = useAdMobBanner();
 
   const [phraseFilter, setPhraseFilter] = useState<(typeof PHRASE_CATEGORIES)[number]>("All");
   const [history, setHistory] = useState<HistoryItem[]>(() => {
@@ -596,7 +598,7 @@ export default function App() {
               </div>
             </div>
 
-            <div className="p-4 border-t border-slate-100 dark:border-slate-800 space-y-2">
+            <div className="p-4 admob-drawer-safe-bottom border-t border-slate-100 dark:border-slate-800 space-y-2">
               <a
                 href={APK_DOWNLOAD_URL}
                 target="_blank"
@@ -617,7 +619,7 @@ export default function App() {
         </div>
       )}
 
-      <main className="flex-1 w-full max-w-lg mx-auto px-3 py-3 space-y-3">
+      <main className="flex-1 w-full max-w-lg mx-auto px-3 pt-3 admob-safe-bottom space-y-3">
         {activeSection === "translator" && (
           <section id="translator" className="space-y-3">
             <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-2.5 space-y-2.5">
@@ -1596,6 +1598,12 @@ export default function App() {
           </section>
         )}
       </main>
+      {isBannerReserved && (
+        <div
+          aria-hidden="true"
+          className="admob-banner-backdrop fixed inset-x-0 bottom-0 z-20 pointer-events-none bg-[#F6F8F9]/95 dark:bg-slate-950/95 border-t border-slate-200/80 dark:border-slate-800/80 backdrop-blur-sm"
+        />
+      )}
     </div>
   );
 }

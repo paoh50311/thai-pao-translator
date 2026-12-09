@@ -8,6 +8,12 @@ def releaseKeyAlias = project.findProperty("RELEASE_KEY_ALIAS")?.toString() ?: S
 def releaseKeyPassword = project.findProperty("RELEASE_KEY_PASSWORD")?.toString() ?: System.getenv("RELEASE_KEY_PASSWORD")
 def hasReleaseKeystore = releaseStoreFile != null && file(releaseStoreFile).exists()
 
+// Live Thai-PaO Google AdMob App ID (can still be overridden via ADMOB_APP_ID in GitHub repo Variables).
+// Google Mobile Ads SDK crashes on launch if APPLICATION_ID is non-numeric, so invalid values fall back to Google's official test App ID.
+def rawAdMobAppId = (project.findProperty("ADMOB_APP_ID") ?: System.getenv("ADMOB_APP_ID") ?: "ca-app-pub-1696889196958891~9193745452").toString().trim()
+def validAdMobAppId = rawAdMobAppId ==~ /^ca-app-pub-\d{16}~\d{10}$/
+def resolvedAdMobAppId = validAdMobAppId ? rawAdMobAppId : "ca-app-pub-3940256099942544~3347511713"
+
 android {
     namespace "com.pao.thaipao.translator"
     compileSdk rootProject.ext.compileSdkVersion
@@ -17,6 +23,7 @@ android {
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode appVersionCode
         versionName appVersionName
+        manifestPlaceholders = [admobAppId: resolvedAdMobAppId]
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.

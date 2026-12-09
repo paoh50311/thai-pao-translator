@@ -6,6 +6,7 @@
     --font-display: "Outfit", "Noto Sans Thai", "Noto Sans Myanmar", system-ui, sans-serif;
     --font-sans: "Plus Jakarta Sans", "Noto Sans Thai", "Noto Sans Myanmar", system-ui, sans-serif;
     --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
+    --admob-banner-height: 0px;
   }
 
   html {
@@ -93,6 +94,21 @@
   position: relative;
   z-index: 1;
   border-radius: 0.84rem;
+}
+
+.admob-safe-bottom {
+  padding-bottom: calc(var(--admob-banner-height, 0px) + env(safe-area-inset-bottom, 0px) + 0.75rem);
+  transition: padding-bottom 220ms ease;
+}
+
+.admob-drawer-safe-bottom {
+  padding-bottom: calc(var(--admob-banner-height, 0px) + env(safe-area-inset-bottom, 0px) + 1rem);
+  transition: padding-bottom 220ms ease;
+}
+
+.admob-banner-backdrop {
+  height: calc(var(--admob-banner-height, 0px) + env(safe-area-inset-bottom, 0px));
+  transition: height 220ms ease;
 }
 
 @media (prefers-reduced-motion: reduce) {
