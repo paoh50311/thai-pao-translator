@@ -207,7 +207,20 @@ export const TranslationOutput: React.FC<TranslationOutputProps> = ({
     }
   };
 
-  const targetLabel = targetLang === "pao" ? "Pa'O · ပအိုဝ်ႏ" : "Thai · ภาษาไทย";
+  const getTargetLabel = (lang: LangCode) => {
+    switch (lang) {
+      case "th":
+        return "Thai · ภาษาไทย";
+      case "pao":
+        return "Pa'O · ပအိုဝ်ႏ";
+      case "my":
+        return "Myanmar · မြန်မာဘာသာ";
+      case "shn":
+        return "Shan · လိၵ်ႈတႆး";
+    }
+  };
+
+  const targetLabel = getTargetLabel(targetLang);
 
   return (
     <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 sm:p-5 flex flex-col justify-between min-h-[190px]">

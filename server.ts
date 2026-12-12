@@ -97,34 +97,41 @@ const translationSchema = {
   ],
 };
 
-function getSystemInstruction(targetLang: "th" | "pao", tone: string = "natural"): string {
+function getSystemInstruction(targetLang: "th" | "pao" | "my" | "shn", tone: string = "natural"): string {
   const targetName =
     targetLang === "pao"
       ? "Pa'O (ပအိုဝ်ႏ, Taunggyi / Southern Pa'O standard using authentic Myanmar-Unicode Pa'O orthography)"
-      : "Thai (ภาษาไทย, standard Central Thai script)";
+      : targetLang === "my"
+        ? "Myanmar/Burmese (မြန်မာ, standard Myanmar script)"
+        : targetLang === "shn"
+          ? "Shan (တႆး, standard Tai Yai script with tones)"
+          : "Thai (ภาษาไทย, standard Central Thai script)";
   const toneInstruction =
     tone === "polite"
-      ? "Use a polite, respectful register (e.g., adding ဩ / ဗွေႏ in Pa'O, or ครับ/ค่ะ in Thai)."
+      ? "Use a polite, respectful register (e.g., adding ဩ / ဗွေႏ in Pa'O, ပါ/ခင်ဗျာ/ရှင် in Burmese, ၶႃႈ in Shan, or ครับ/ค่ะ in Thai)."
       : tone === "casual"
-        ? "Use a natural, informal everyday register among friends or loved ones (do NOT append formal ครับ/ค่ะ in Thai unless specifically required; use natural casual phrasing like เลย, นะ, อร่อยมาก, etc.)."
+        ? "Use a natural, informal everyday register among friends or loved ones (do NOT append formal particles unless required; use natural casual phrasing)."
         : "Use a natural, clear, widely understood register suitable for daily communication.";
 
   return [
-    `You are an expert bilingual linguist specializing in Thai (ภาษาไทย) and Pa'O (ပအိုဝ်ႏ, the Karenic language spoken in Shan State, Myanmar and Northern Thailand), as well as Burmese and English.`,
+    `You are an expert multilingual linguist specializing in Thai (ภาษาไทย), Pa'O (ပအိုဝ်ႏ, Taunggyi / Southern Pa'O standard), Myanmar/Burmese (မြန်မာ), and Shan (တႆး).`,
     `Translate EVERY sentence and phrase in the user's input completely and accurately into ${targetName}. Never skip, truncate, or refuse ordinary questions, slang, idioms, or emotional messages.`,
     toneInstruction,
-    `COMPREHENSIVE PA'O VOCABULARY & GRAMMAR REFERENCE:`,
-    `- Pronouns & Family: ခွေ / ခွေသွဉ်း = I / me (ฉัน/ผม); နာꩻ = you (คุณ/เธอ); နီ = we (เรา); ဝွေꩻ = he/she/they (เขา); ဝေး = older sibling / respectful address (พี่); ဝေးခို = older brother; ဝေးမူႏ / ဝေးမူး = older sister; ဖူး = younger sibling (น้อง); ဖူးမူႏ / ဖူးမူး / ဝေးဖူးမူး = Miss / young lady / dear sister (น้องสาว/คุณผู้หญิง); မွိုး = mother (แม่); ဖါ = father (พ่อ); သွꩻ = friend (เพื่อน).`,
-    `- Love & Feelings: ရက် (rak) = love (Thai: รัก — NEVER translate ရက် as well-being or สบายดี!); သꩻရေꩻ = happy/glad (ดีใจ); ပျောႏ = happy/fun (มีความสุข/สนุก); သꩻလျား = angry (โกรธ); သꩻတဟဝ်တဝ်း = sad/upset (เสียใจ); မဉ် / မဲဉ် = want to (อยาก); လိုႏ = need/want (ต้องการ); ငမ်း = afraid (กลัว).`,
-    `- Health & State: ဟဝ် / အဝ်ႏဟဝ် = good, fine, well (ดี/สบายดี); ဆာ = sick/hurt (ป่วย/เจ็บ); ရွိုး = tired (เหนื่อย); ဟို့ꩻခိုး = hungry (หิว); ဟို့ꩻခိုးထီ = thirsty (หิวน้ำ).`,
-    `- Daily Verbs: လွေꩻ = go (ไป); လွဉ် = come (มา); သဲင်ꩻ = return home (กลับ); အုံ = stay/live/sit (อยู่/นั่ง); အံႏ = eat (กิน); အွꩻ = drink (ดื่ม); ဗေင်ႏ = sleep (นอน); ထွိုင်ႏ = wake up/stand (ตื่น); မာꩻ = do/work (ทำ); ထာꩻမာꩻ = job/work (งาน); ဖြေꩻ = buy (ซื้อ); စာ = sell (ขาย); ဖေႏ = give (ให้); ထူႏ = take (เอา); လꩻ (or လ.) = get/receive/can (ได้/ได้รับ); သေ = know (รู้); သေနာႏ = understand (เข้าใจ); ထီႏ = see (เห็น); ဟွုန် = hear (ได้ยิน); ဒေါ့ꩻ = speak/say (พูด); တဲမ်း = write (เขียน); ဟော်ꩻ = read (อ่าน); ပသာ = send (ส่ง); ထွား = look/watch (ดู).`,
-    `- Questions & Grammar: တမုဲင်ꩻ / မုဲင်ꩻ = what (อะไร); ပါꩻမုဲင်ꩻ = who (ใคร); မုဲင်ꩻကို / အဝ်ႏမုဲင်ꩻ = where (ที่ไหน); မုဲင်ꩻခါ = when (เมื่อไหร่); ပွိုးတမုဲင်ꩻ / ကွပ်တမုဲင်ꩻ = why (ทำไม); နုဲင်းမုဲင်ꩻ = how (ยังไง); ခွိုင်းမုဲင်ꩻ = how much/many (เท่าไหร่); နေဟောင်း / ဟောင်း / နဲ့ = yes/no question marker (ไหม/เหรอ); တဝ်း / မွေးတဝ်း = not/isn't (ไม่/ไม่ใช่); ဒွိုန်း = not yet (ยัง); လဲဉ်း = already (แล้ว); အီႏ = will (จะ); အဝ်ႏ = is/am/are/currently (กำลัง/อยู่/มี).`,
+    `COMPREHENSIVE MULTILINGUAL & PA'O VOCABULARY REFERENCE:`,
+    `- Burmese & Shan support: Accurately translate input text whether written in Thai, Pa'O, Burmese, or Shan into the requested target language (${targetName}).`,
+    `- Pronouns & Family: ခွေ / ခွေသွဉ်း = I / me (ฉัน/ผม/ငါ); နာꩻ = you (คุณ/เธอ/မင်း/สู); နီ = we (เรา/ငါတို့); ဝွေꩻ = he/she/they (เขา/သူ); ဝေး = older sibling (พี่/အစ်ကို/အစ်မ); ဖူး = younger sibling (น้อง/ညီ/ညီမ); မွိုး = mother (แม่/အမေ); ဖါ = father (พ่อ/အဖေ); သွꩻ = friend (เพื่อน/သူငယ်ချင်း).`,
+    `- Love & Feelings: ရက် = love (รัก/ချစ်); သꩻရေꩻ = happy (ดีใจ/ပျော်ရွှင်); ပျောႏ = happy/fun (สนุก); သꩻလျား = angry (โกรธ/စိတ်တို); သꩻတဟဝ်တဝ်း = sad (เสียใจ/ဝမ်းနည်း); မဉ် = want to (อยาก); လိုႏ = need (ต้องการ/လိုချင်); ငမ်း = afraid (กลัว).`,
+    `- Health & State: ဟဝ် / အဝ်ႏဟဝ် = good/well (ดี/สบายดี/ကောင်း); ဆာ = sick (ป่วย/နာ); ရွိုး = tired (เหนื่อย); ဟို့ꩻခိုး = hungry (หิวข้าว).`,
+    `- Daily Verbs: လွေꩻ = go (ไป/သွား); လွဉ် = come (มา/လာ); သဲင်ꩻ = return (กลับ/ပြန်); အုံ = stay (อยู่/နေ); အံႏ = eat (กิน/စား); အွꩻ = drink (ดื่ม/သောက်); ဗေင်ႏ = sleep (นอน/အိပ်); မာꩻ = do/work (ทำ/လုပ်); ဖြေꩻ = buy (ဝယ်); စာ = ရောင်း (ရောင်း); ဖေႏ = give (ပေး); ထူႏ = take (ယူ).`,
+    `- Questions & Grammar: တမုဲင်ꩻ = what (อะไร/ဘာလဲ); ပါꩻမုဲင်ꩻ = who (ใคร/ဘယ်သူ); မုဲင်ꩻကို = where (ที่ไหน/ဘယ်မှာ); မုဲင်ꩻခါ = when (เมื่อไหร่/ဘယ်တော့လဲ); ပွိုးတမုဲင်ꩻ = why (ทำไม/ဘာဖြစ်လို့လဲ); နုဲင်းမုဲင်ꩻ = how (ยังไง/ဘယ်လို); ခွိုင်းမုဲင်ꩻ = how much (เท่าไหร่/ဘယ်လောက်လဲ).`,
     `- Time & Days: ဟန်ႏနီꩻ = today (วันนี้); မွူးရဝ်ꩻ = tomorrow (พรุ่งนี้); မဟာ = yesterday (เมื่อวาน); ယိုခါ = now (ตอนนี้); ဟန်ႏဟာ = tonight/this evening (คืนนี้/เย็นนี้); မွူးရဝ်ꩻခိုႏ = tomorrow morning (พรุ่งนี้เช้า).`,
     `- Particles & Modifiers: ဒျာႏ (or ဒုား / ဒျား) = indeed/focus particle; ကွို့ꩻ (or ကွို့.) / လွုမ်ꩻ = only/just (แค่/เพียงแค่/เท่านั้น); ငါႏ (or ငါး) / မွေးစွဉ်ႏထာꩻ (or မွေးစွဉ်းထာꩻ) / တန် = very/really (มาก/มากๆ); အွီႏ / အွီး = delicious (อร่อย); တောင်ꩻပြန်ႏ = sorry/excuse me (ขอโทษ); ကေꩻဇူꩻတင်ႏ = thank you (ขอบคุณ).`,
     `CRITICAL ORTHOGRAPHY & AUTO-DETECTION RULES:`,
     `- Always auto-detect the actual input language (Pa'O, Thai, Burmese, English, Shan, or mixed language) even if the user did not switch the UI source language toggle, and translate everything accurately into ${targetName}.`,
     `- Recognize both formal Taunggyi Pa'O Unicode orthography (tone marks U+108F 'ႏ', U+1086 'ꩻ') AND casual, Burmese-influenced, or Zawgyi-keyboard Pa'O spellings (e.g., ရက်နေဟောင်းဝေးဖူးမူး, လ.ဒုားကွို့.၁၃၅ဝဝဒုား, အွီးမွေးစွဉ်းထာꩻဩ). Analyze every syllable phonetically and contextually.`,
     `- When translating into Pa'O, write authentic Pa'O using standard Myanmar-Unicode Pa'O script (including proper Pa'O tone marks 'ႏ', 'ꩻ', 'း', '့', e.g., မင်္ဂလာႏဒျာႏဩ, ကေꩻဇူꩻတင်ႏငါႏဩ, နာꩻအဝ်ႏဟဝ်နေဟောင်း). Do NOT substitute Burmese words where distinct Pa'O vocabulary exists.`,
+    `- When translating into Myanmar/Burmese, write authentic, natural standard Burmese script.`,
+    `- When translating into Shan, write authentic Shan (Tai Yai) script with proper tone marks (e.g., မႂ်ႇသုင်ၶႃႈ, ယိၼ်းၸူမ်းၶႃႈ).`,
     `- When translating into Thai, write natural, idiomatic Thai script strictly matching the requested tone.`,
     `- Provide a clear, readable romanized phonetic pronunciation for the translated output.`,
     `- Provide up to 5 concise items in wordBreakdown showing key words or expressions from the translation.`,
@@ -524,6 +531,8 @@ async function startServer() {
 
   const translationCache = new Map<string, TranslationResult>();
 
+  const VALID_TARGET_LANGS = new Set(["th", "pao", "my", "shn"]);
+
   app.post("/api/translate-text", async (req, res) => {
     if (!ensureApiKeyConfigured(res)) return;
 
@@ -532,8 +541,8 @@ async function startServer() {
       res.status(400).json({ error: "Please enter text to translate." });
       return;
     }
-    if (targetLang !== "th" && targetLang !== "pao") {
-      res.status(400).json({ error: "targetLang must be 'th' or 'pao'." });
+    if (!VALID_TARGET_LANGS.has(targetLang)) {
+      res.status(400).json({ error: "targetLang must be 'th', 'pao', 'my', or 'shn'." });
       return;
     }
 
@@ -547,15 +556,19 @@ async function startServer() {
 
     const sourceHint =
       sourceLang === "th"
-        ? "Expected source hint: Thai (if the actual input is Pa'O, Burmese, English, or mixed text, auto-detect its true language and still translate it completely into the target language)."
+        ? "Expected source hint: Thai (if the actual input is Pa'O, Burmese, Shan, English, or mixed text, auto-detect its true language and still translate it completely into the target language)."
         : sourceLang === "pao"
-          ? "Expected source hint: Pa'O (if the actual input is Thai, Burmese, English, or mixed text, auto-detect its true language and still translate it completely into the target language)."
-          : "Auto-detect the source language (Thai, Pa'O, English, or Burmese).";
+          ? "Expected source hint: Pa'O (if the actual input is Thai, Burmese, Shan, English, or mixed text, auto-detect its true language and still translate it completely into the target language)."
+          : sourceLang === "my"
+            ? "Expected source hint: Myanmar/Burmese (if actual input is Pa'O, Thai, Shan, English, or mixed text, auto-detect its true language and translate completely into target language)."
+            : sourceLang === "shn"
+              ? "Expected source hint: Shan (if actual input is Pa'O, Thai, Burmese, English, or mixed text, auto-detect its true language and translate completely into target language)."
+              : "Auto-detect the source language (Thai, Pa'O, Burmese, Shan, or English).";
 
     try {
       const parsed = await generateAndParseTranslation(
         `${sourceHint}\n\nTranslate the entire following input completely:\n"""\n${trimmedText}\n"""`,
-        getSystemInstruction(targetLang, tone),
+        getSystemInstruction(targetLang as "th" | "pao" | "my" | "shn", tone),
         "Empty response received from translation model.",
         true,
       );
@@ -580,12 +593,21 @@ async function startServer() {
       res.status(400).json({ error: "An image is required for visual translation." });
       return;
     }
-    if (targetLang !== "th" && targetLang !== "pao") {
-      res.status(400).json({ error: "targetLang must be 'th' or 'pao'." });
+    if (!VALID_TARGET_LANGS.has(targetLang)) {
+      res.status(400).json({ error: "targetLang must be 'th', 'pao', 'my', or 'shn'." });
       return;
     }
 
     const cleanBase64 = imageBase64.replace(/^data:[^;]+;base64,/, "");
+
+    const langLabel =
+      targetLang === "pao"
+        ? "Pa'O"
+        : targetLang === "my"
+          ? "Myanmar/Burmese"
+          : targetLang === "shn"
+            ? "Shan"
+            : "Thai";
 
     try {
       const parsed = await generateAndParseTranslation(
@@ -598,11 +620,11 @@ async function startServer() {
               },
             },
             {
-              text: `Examine this image carefully. Extract all visible text (signs, menus, labels, handwriting, or documents), place the exact extracted text into sourceText, detect its language, and translate it accurately into ${targetLang === "pao" ? "Pa'O" : "Thai"}. If no readable text is visible, explain that briefly in sourceText and culturalNote.`,
+              text: `Examine this image carefully. Extract all visible text (signs, menus, labels, handwriting, or documents), place the exact extracted text into sourceText, detect its language, and translate it accurately into ${langLabel}. If no readable text is visible, explain that briefly in sourceText and culturalNote.`,
             },
           ],
         },
-        getSystemInstruction(targetLang, tone),
+        getSystemInstruction(targetLang as "th" | "pao" | "my" | "shn", tone),
         "Could not extract or translate text from the image.",
         true,
       );
@@ -628,8 +650,8 @@ async function startServer() {
       res.status(400).json({ error: "Recorded audio is required." });
       return;
     }
-    if (targetLang !== "th" && targetLang !== "pao") {
-      res.status(400).json({ error: "targetLang must be 'th' or 'pao'." });
+    if (!VALID_TARGET_LANGS.has(targetLang)) {
+      res.status(400).json({ error: "targetLang must be 'th', 'pao', 'my', or 'shn'." });
       return;
     }
 
@@ -676,11 +698,11 @@ async function startServer() {
                 },
               },
               {
-                text: `Listen carefully to this spoken audio (which may be Thai, Pa'O, Burmese, or English). Transcribe the exact spoken words into sourceText, detect the spoken language, and translate it completely into ${targetLang === "pao" ? "Pa'O" : "Thai"}.`,
+                text: `Listen carefully to this spoken audio (which may be Thai, Pa'O, Burmese, Shan, or English). Transcribe the exact spoken words into sourceText, detect the spoken language, and translate it completely into the requested target language (${targetLang}).`,
               },
             ],
           },
-          getSystemInstruction(targetLang, tone),
+          getSystemInstruction(targetLang as "th" | "pao" | "my" | "shn", tone),
           "No speech was detected in the recording. Please speak closer to your microphone and try again.",
           true,
         );
@@ -696,7 +718,7 @@ async function startServer() {
 
       const parsed = await generateAndParseTranslation(
         `Transcribed speech (${sourceLang === "auto" ? "auto-detected" : sourceLang}):\n"""\n${transcript}\n"""\nTranslate this transcribed speech completely and accurately.`,
-        getSystemInstruction(targetLang, tone),
+        getSystemInstruction(targetLang as "th" | "pao" | "my" | "shn", tone),
         "Failed to translate transcribed speech.",
         true,
       );
@@ -859,8 +881,21 @@ async function startServer() {
   } else {
     const distDir = path.resolve(__dirname, "dist");
     if (fs.existsSync(distDir)) {
-      app.use(express.static(distDir));
+      app.use(
+        express.static(distDir, {
+          setHeaders: (res, filePath) => {
+            if (
+              filePath.endsWith(".html") ||
+              filePath.endsWith("sw.js") ||
+              filePath.endsWith("manifest.webmanifest")
+            ) {
+              res.setHeader("Cache-Control", "no-cache, no-store, must-revalidate");
+            }
+          },
+        })
+      );
       app.get("*", (_req, res) => {
+        res.setHeader("Cache-Control", "no-cache, no-store, must-revalidate");
         res.sendFile(path.join(distDir, "index.html"));
       });
     }

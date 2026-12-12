@@ -6,6 +6,7 @@ import {
   BookOpen,
   Camera,
   Check,
+  ChevronDown,
   Clock,
   Copy,
   Download,
@@ -28,6 +29,8 @@ import {
   X,
 } from "lucide-react";
 import { ImageCapturePanel } from "./components/ImageCapturePanel";
+import { LanguageSelectModal } from "./components/LanguageSelectModal";
+import { ThemeDisplayPicker } from "./components/ThemeDisplayPicker";
 import { TranslationOutput } from "./components/TranslationOutput";
 import { VoiceInputPanel } from "./components/VoiceInputPanel";
 import { useAdMobBanner } from "./hooks/useAdMobBanner";
@@ -131,6 +134,7 @@ export default function App() {
   const [mode, setMode] = useState<InputMode>("text");
   const [sourceLang, setSourceLang] = useState<LangCode>("th");
   const [targetLang, setTargetLang] = useState<LangCode>("pao");
+  const [selectingLangFor, setSelectingLangFor] = useState<"source" | "target" | null>(null);
   const [tone, setTone] = useState<ToneMode>("polite");
 
   const [sourceText, setSourceText] = useState("");
@@ -209,6 +213,22 @@ export default function App() {
       setSourceText(result.translatedText);
       setResult(null);
     }
+  };
+
+  const handleChooseLanguage = (chosen: LangCode) => {
+    if (selectingLangFor === "source") {
+      if (chosen === targetLang) {
+        setTargetLang(sourceLang);
+      }
+      setSourceLang(chosen);
+    } else if (selectingLangFor === "target") {
+      if (chosen === sourceLang) {
+        setSourceLang(targetLang);
+      }
+      setTargetLang(chosen);
+    }
+    setSelectingLangFor(null);
+    setError(null);
   };
 
   const runTextTranslation = async (
@@ -414,28 +434,87 @@ export default function App() {
     }
   };
 
-  const quickSamples =
-    sourceLang === "th"
-      ? [
+  const getQuickSamples = (code: LangCode) => {
+    switch (code) {
+      case "th":
+        return [
           { label: "Greeting", text: "สวัสดีครับ สบายดีไหม" },
           { label: "Price", text: "อันนี้ราคาเท่าไหร่ครับ" },
           { label: "Directions", text: "ไปตลาดทางไหนครับ" },
           { label: "Thank you", text: "ขอบคุณมากครับ" },
-        ]
-      : [
+        ];
+      case "pao":
+        return [
           { label: "Greeting", text: "မင်္ဂလာႏဒျာႏဩ နာꩻအဝ်ႏဟဝ်နေဟောင်း" },
           { label: "Price", text: "ယိုတဗာႏနဝ်ꩻ ငိုꩻခွိုင်းမုဲင်ꩻဟောင်း" },
           { label: "Water", text: "ကွီထီအွꩻတကောက်ꩻမွိုင်ဩ" },
           { label: "Thank you", text: "ကေꩻဇူꩻတင်ႏငါႏဩ" },
         ];
+      case "my":
+        return [
+          { label: "Greeting", text: "မင်္ဂလာပါ နေကောင်းလားခင်ဗျာ" },
+          { label: "Price", text: "ဒါ ဘယ်လောက်လဲခင်ဗျာ" },
+          { label: "Directions", text: "စျေး ဘယ်ဘက်သွားရမလဲ" },
+          { label: "Thank you", text: "ကျေးဇူးအများကြီးတင်ပါတယ်" },
+        ];
+      case "shn":
+        return [
+          { label: "Greeting", text: "မႂ်ႇသုင်ၶႃႈ ယူႇလီယူႇႁႃႉ" },
+          { label: "Price", text: "ဢၼ်ၼႆႉ ၵႃႈႁိုဝ်ၶႃႈ" },
+          { label: "Market", text: "ၵႂႃႇၵၢတ်ႇ တၢင်းလႂ်ၶႃႈ" },
+          { label: "Thank you", text: "ယိၼ်းၸူမ်းၶႃႈ" },
+        ];
+    }
+  };
+
+  const getPlaceholder = (code: LangCode) => {
+    switch (code) {
+      case "th":
+        return "พิมพ์ข้อความภาษาไทยที่นี่...";
+      case "pao":
+        return "တဲမ်းသော့ꩻပအိုဝ်ႏငဝ်းယိုကို...";
+      case "my":
+        return "မြန်မာစာ ရိုက်ထည့်ပါ...";
+      case "shn":
+        return "တႅမ်ႈလိၵ်ႈတႆး တီႈၼႆႈ...";
+    }
+  };
+
+  const getScriptClass = (code: LangCode) => {
+    switch (code) {
+      case "th":
+        return "script-thai";
+      case "pao":
+        return "script-pao";
+      case "my":
+        return "script-burmese";
+      case "shn":
+        return "script-shan";
+    }
+  };
+
+  const quickSamples = getQuickSamples(sourceLang);
 
   const filteredPhrases =
     phraseFilter === "All"
       ? PHRASEBOOK_ENTRIES
       : PHRASEBOOK_ENTRIES.filter((item) => item.category === phraseFilter);
 
-  const sourceLabel = sourceLang === "th" ? "Thai · ไทย" : "Pa'O · ပအိုဝ်ႏ";
-  const targetLabel = targetLang === "pao" ? "Pa'O · ပအိုဝ်ႏ" : "Thai · ไทย";
+  const getLangName = (code: LangCode) => {
+    switch (code) {
+      case "th":
+        return "Thai · ไทย";
+      case "pao":
+        return "Pa'O · ပအိုဝ်ႏ";
+      case "my":
+        return "Myanmar · မြန်မာ";
+      case "shn":
+        return "Shan · တႆး";
+    }
+  };
+
+  const sourceLabel = getLangName(sourceLang);
+  const targetLabel = getLangName(targetLang);
 
   return (
     <div className="min-h-screen flex flex-col bg-[#F6F8F9] dark:bg-slate-950 text-slate-900 dark:text-slate-100 transition-colors">
@@ -446,7 +525,7 @@ export default function App() {
               type="button"
               onClick={() => setIsMenuOpen(true)}
               aria-label="Open menu"
-              className="relative min-h-[40px] min-w-[40px] rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-100 flex items-center justify-center transition-colors shrink-0 focus-visible:outline-2 focus-visible:outline-teal-700"
+              className="relative min-h-[40px] min-w-[40px] rounded-xl border border-emerald-500/30 dark:border-emerald-500/40 bg-white dark:bg-slate-800 hover:bg-emerald-50 dark:hover:bg-slate-700 text-emerald-600 dark:text-emerald-400 flex items-center justify-center transition-colors shrink-0 focus-visible:outline-2 focus-visible:outline-emerald-600"
             >
               <Menu className="w-5 h-5" />
               {updateInfo?.hasUpdate && (
@@ -462,7 +541,7 @@ export default function App() {
               onClick={() => navigateSection("translator")}
               className="text-left whitespace-nowrap shrink-0"
             >
-              <span className="text-base font-bold tracking-tight text-slate-900 dark:text-white font-display">
+              <span className="text-base font-extrabold tracking-tight text-emerald-600 dark:text-emerald-400 font-display">
                 Thai-PaO
               </span>
             </button>
@@ -476,7 +555,7 @@ export default function App() {
                 setMode("voice");
                 window.scrollTo({ top: 0, behavior: "smooth" });
               }}
-              className="min-h-[38px] px-3 py-1.5 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs font-semibold transition-colors whitespace-nowrap shrink-0 flex items-center gap-1.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
+              className="min-h-[38px] px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition-all shadow-sm shadow-emerald-600/25 whitespace-nowrap shrink-0 flex items-center gap-1.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600"
             >
               <Mic className="w-3.5 h-3.5" />
               <span>Voice</span>
@@ -496,15 +575,15 @@ export default function App() {
             className="fixed inset-0 bg-slate-950/50 backdrop-blur-[1px]"
             onClick={() => setIsMenuOpen(false)}
           />
-          <aside className="relative z-10 w-[84%] max-w-xs h-full bg-white dark:bg-slate-900 border-r border-slate-200 dark:border-slate-800 flex flex-col justify-between overflow-y-auto shadow-xl">
-            <div className="p-4 space-y-5">
+          <aside className="relative z-10 w-[86%] max-w-xs h-full bg-white dark:bg-slate-900 border-r border-slate-200 dark:border-slate-800 flex flex-col justify-between overflow-y-auto shadow-xl">
+            <div className="p-4 space-y-4">
               <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
                 <div>
-                  <h2 className="text-base font-bold text-slate-900 dark:text-white font-display">
+                  <h2 className="text-base font-extrabold text-emerald-600 dark:text-emerald-400 font-display">
                     Thai-PaO Menu
                   </h2>
-                  <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                    ไทย ↔ ပအိုဝ်ႏ{CURRENT_APP_VERSION ? ` · v${CURRENT_APP_VERSION}` : " Translator"}
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400 font-medium">
+                    ไทย ↔ ပအိုဝ်ႏ · မြန်မာ · တႆး{CURRENT_APP_VERSION ? ` · v${CURRENT_APP_VERSION}` : " Translator"}
                   </p>
                 </div>
                 <button
@@ -518,7 +597,7 @@ export default function App() {
               </div>
 
               <div className="space-y-1.5">
-                <p className="px-1 text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                <p className="px-1 text-[11px] font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
                   Navigation
                 </p>
                 <nav className="space-y-1">
@@ -546,14 +625,14 @@ export default function App() {
                         key={item.id}
                         type="button"
                         onClick={() => navigateSection(item.id)}
-                        className={`w-full min-h-[42px] px-3 py-2 rounded-xl text-sm font-medium flex items-center justify-between gap-2 transition-colors whitespace-nowrap ${
+                        className={`w-full min-h-[42px] px-3 py-2 rounded-xl text-sm font-semibold flex items-center justify-between gap-2 transition-colors whitespace-nowrap ${
                           active
-                            ? "bg-teal-50 dark:bg-teal-950/60 text-teal-800 dark:text-teal-300 border border-teal-200/80 dark:border-teal-800/70"
-                            : "text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800"
+                            ? "bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-700 shadow-sm"
+                            : "text-emerald-700 dark:text-emerald-400 hover:bg-emerald-50/60 dark:hover:bg-slate-800"
                         }`}
                       >
                         <span className="flex items-center gap-2.5 min-w-0">
-                          <Icon className="w-4 h-4 shrink-0" />
+                          <Icon className="w-4 h-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
                           <span className="truncate">{item.label}</span>
                         </span>
                         {showNew && (
@@ -568,33 +647,14 @@ export default function App() {
               </div>
 
               <div className="space-y-2 pt-3 border-t border-slate-100 dark:border-slate-800">
-                <p className="px-1 text-[11px] font-semibold text-slate-500 dark:text-slate-400">
-                  Theme / Appearance
+                <p className="px-1 text-[11px] font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
+                  Display & Theme (အလင်းအမှောင်)
                 </p>
-                <div className="space-y-1">
-                  {THEME_OPTIONS.map((opt) => {
-                    const Icon = opt.icon;
-                    const active = theme === opt.id;
-                    return (
-                      <button
-                        key={opt.id}
-                        type="button"
-                        onClick={() => setTheme(opt.id)}
-                        className={`w-full min-h-[40px] px-3 py-2 rounded-xl text-xs sm:text-sm font-medium flex items-center justify-between transition-colors ${
-                          active
-                            ? "bg-slate-900 dark:bg-teal-700 text-white"
-                            : "bg-slate-50 dark:bg-slate-800/70 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800"
-                        }`}
-                      >
-                        <span className="flex items-center gap-2.5">
-                          <Icon className="w-4 h-4 shrink-0" />
-                          <span>{opt.label}</span>
-                        </span>
-                        {active && <Check className="w-4 h-4 shrink-0" />}
-                      </button>
-                    );
-                  })}
-                </div>
+                <ThemeDisplayPicker
+                  currentTheme={theme}
+                  onSelectTheme={setTheme}
+                  showBrightnessBar={false}
+                />
               </div>
             </div>
 
@@ -603,14 +663,14 @@ export default function App() {
                 href={APK_DOWNLOAD_URL}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="w-full min-h-[42px] px-3 py-2 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs font-semibold flex items-center justify-center gap-2 transition-colors whitespace-nowrap"
+                className="w-full min-h-[42px] px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center justify-center gap-2 transition-all shadow-md shadow-emerald-600/25 whitespace-nowrap"
               >
                 <Download className="w-4 h-4" />
                 <span>Download Android APK</span>
               </a>
               <a
                 href={`mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent("Thai-PaO Translator")}`}
-                className="block text-center text-[11px] font-mono-tabular text-slate-500 dark:text-slate-400 hover:text-teal-700 dark:hover:text-teal-400 truncate"
+                className="block text-center text-[11px] font-mono-tabular text-slate-500 dark:text-slate-400 hover:text-emerald-600 dark:hover:text-emerald-400 truncate"
               >
                 {CONTACT_EMAIL}
               </a>
@@ -624,22 +684,48 @@ export default function App() {
           <section id="translator" className="space-y-3">
             <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-2.5 space-y-2.5">
               <div className="flex items-center justify-between gap-2">
-                <div className="flex-1 min-w-0 px-2.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs sm:text-sm font-semibold text-slate-900 dark:text-slate-100 text-center truncate">
-                  {sourceLabel}
-                </div>
+                <button
+                  type="button"
+                  onClick={() => setSelectingLangFor("source")}
+                  aria-label="Select source language"
+                  className="flex-1 min-w-0 px-2.5 sm:px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 hover:border-emerald-500 dark:hover:border-emerald-400 transition-colors flex items-center justify-between gap-1 group text-left shadow-sm"
+                >
+                  <div className="min-w-0">
+                    <span className="block text-[10px] uppercase font-bold text-emerald-600 dark:text-emerald-400">
+                      From (မူလ)
+                    </span>
+                    <span className="block text-xs sm:text-sm font-bold text-slate-900 dark:text-slate-100 truncate group-hover:text-emerald-600 dark:group-hover:text-emerald-400">
+                      {sourceLabel}
+                    </span>
+                  </div>
+                  <ChevronDown className="w-4 h-4 text-emerald-600 dark:text-emerald-400 group-hover:scale-110 transition-transform shrink-0" />
+                </button>
 
                 <button
                   type="button"
                   onClick={handleSwapLanguages}
                   aria-label="Swap source and target languages"
-                  className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-teal-700 dark:text-teal-400 transition-colors shrink-0 focus-visible:outline-2 focus-visible:outline-teal-700"
+                  className="min-h-[42px] min-w-[42px] flex items-center justify-center rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-emerald-50 dark:hover:bg-slate-700 text-emerald-600 dark:text-emerald-400 hover:border-emerald-400 transition-colors shrink-0 shadow-sm"
                 >
                   <ArrowLeftRight className="w-4 h-4" />
                 </button>
 
-                <div className="flex-1 min-w-0 px-2.5 py-2 rounded-xl bg-teal-50/70 dark:bg-teal-950/60 border border-teal-200 dark:border-teal-800 text-xs sm:text-sm font-semibold text-teal-900 dark:text-teal-200 text-center truncate">
-                  {targetLabel}
-                </div>
+                <button
+                  type="button"
+                  onClick={() => setSelectingLangFor("target")}
+                  aria-label="Select target language"
+                  className="flex-1 min-w-0 px-2.5 sm:px-3 py-2 rounded-xl bg-emerald-50/70 dark:bg-emerald-950/40 border border-emerald-300 dark:border-emerald-800 hover:border-emerald-500 transition-colors flex items-center justify-between gap-1 group text-left shadow-sm"
+                >
+                  <div className="min-w-0">
+                    <span className="block text-[10px] uppercase font-bold text-emerald-700 dark:text-emerald-400">
+                      To (ဘာသာပြန်)
+                    </span>
+                    <span className="block text-xs sm:text-sm font-bold text-emerald-900 dark:text-emerald-200 truncate group-hover:text-emerald-600">
+                      {targetLabel}
+                    </span>
+                  </div>
+                  <ChevronDown className="w-4 h-4 text-emerald-600 dark:text-emerald-400 group-hover:scale-110 transition-transform shrink-0" />
+                </button>
               </div>
 
               <div className="flex items-center justify-between gap-2">
@@ -661,13 +747,13 @@ export default function App() {
                           setMode(tab.id);
                           setError(null);
                         }}
-                        className={`min-h-[36px] px-2 py-1.5 rounded-lg text-xs font-medium transition-colors whitespace-nowrap shrink-0 flex items-center justify-center gap-1.5 focus-visible:outline-2 focus-visible:outline-teal-700 ${
+                        className={`min-h-[36px] px-2 py-1.5 rounded-lg text-xs font-bold transition-all whitespace-nowrap shrink-0 flex items-center justify-center gap-1.5 focus-visible:outline-2 focus-visible:outline-emerald-600 ${
                           active
-                            ? "bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-sm"
-                            : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200"
+                            ? "bg-white dark:bg-slate-900 text-emerald-600 dark:text-emerald-400 shadow-sm border border-emerald-500/20"
+                            : "text-slate-600 dark:text-slate-400 hover:text-emerald-600 dark:hover:text-emerald-400 font-semibold"
                         }`}
                       >
-                        <Icon className="w-3.5 h-3.5" />
+                        <Icon className={`w-3.5 h-3.5 ${active ? "text-emerald-600 dark:text-emerald-400" : ""}`} />
                         <span>{tab.label}</span>
                       </button>
                     );
@@ -680,10 +766,10 @@ export default function App() {
                       key={t}
                       type="button"
                       onClick={() => setTone(t)}
-                      className={`min-h-[36px] px-2 py-1.5 rounded-lg text-[11px] font-medium capitalize transition-colors whitespace-nowrap shrink-0 ${
+                      className={`min-h-[36px] px-2.5 py-1.5 rounded-lg text-[11px] font-bold capitalize transition-all whitespace-nowrap shrink-0 ${
                         tone === t
-                          ? "bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-sm"
-                          : "text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200"
+                          ? "bg-emerald-600 text-white shadow-sm shadow-emerald-600/30"
+                          : "text-slate-600 dark:text-slate-400 hover:text-emerald-600 dark:hover:text-emerald-400 font-semibold"
                       }`}
                     >
                       {t}
@@ -697,8 +783,8 @@ export default function App() {
               {mode === "text" && (
                 <div className="flex flex-col gap-3">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-semibold text-slate-800 dark:text-slate-200">
-                      Enter {sourceLang === "th" ? "Thai" : "Pa'O"} text
+                    <span className="text-xs font-bold text-slate-800 dark:text-slate-200">
+                      Enter {sourceLabel.split(" · ")[0]} text
                     </span>
                     <div className="flex items-center gap-2.5">
                       <span className="text-[11px] font-mono-tabular text-slate-400 dark:text-slate-500">
@@ -712,7 +798,7 @@ export default function App() {
                             setResult(null);
                             setError(null);
                           }}
-                          className="text-xs font-medium text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 flex items-center gap-1 whitespace-nowrap shrink-0"
+                          className="text-xs font-semibold text-slate-500 dark:text-slate-400 hover:text-emerald-600 dark:hover:text-emerald-400 flex items-center gap-1 whitespace-nowrap shrink-0"
                         >
                           <Eraser className="w-3.5 h-3.5" />
                           <span>Clear</span>
@@ -737,22 +823,18 @@ export default function App() {
                             runTextTranslation(sourceText);
                           }
                         }}
-                        placeholder={
-                          sourceLang === "th"
-                            ? "พิมพ์ข้อความภาษาไทยที่นี่..."
-                            : "တဲမ်းသော့ꩻပအိုဝ်ႏငဝ်းယိုကို..."
-                        }
+                        placeholder={getPlaceholder(sourceLang)}
                         rows={4}
                         aria-label="Source text to translate"
-                        className={`led-input-inner block w-full min-h-[112px] resize-none bg-white dark:bg-slate-950 p-3.5 text-base sm:text-lg text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none ${
-                          sourceLang === "th" ? "script-thai" : "script-pao"
-                        }`}
+                        className={`led-input-inner block w-full min-h-[112px] resize-none bg-white dark:bg-slate-950 p-3.5 text-base sm:text-lg text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none ${getScriptClass(
+                          sourceLang
+                        )}`}
                       />
                     </div>
                   </div>
 
                   <div className="flex flex-wrap items-center gap-1.5">
-                    <span className="text-[11px] text-slate-500 dark:text-slate-400 mr-0.5">
+                    <span className="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 mr-0.5">
                       Quick:
                     </span>
                     {quickSamples.map((sample) => (
@@ -763,7 +845,7 @@ export default function App() {
                           setSourceText(sample.text);
                           runTextTranslation(sample.text);
                         }}
-                        className="min-h-[32px] px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-[11px] font-medium text-slate-700 dark:text-slate-200 transition-colors whitespace-nowrap shrink-0"
+                        className="min-h-[32px] px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-emerald-50 dark:hover:bg-slate-700 hover:text-emerald-700 dark:hover:text-emerald-300 text-[11px] font-semibold text-slate-700 dark:text-slate-200 transition-colors whitespace-nowrap shrink-0"
                       >
                         {sample.label}
                       </button>
@@ -774,7 +856,7 @@ export default function App() {
                     type="button"
                     onClick={() => runTextTranslation(sourceText)}
                     disabled={isLoading || !sourceText.trim()}
-                    className="w-full min-h-[44px] px-4 py-2 rounded-xl bg-teal-700 hover:bg-teal-800 disabled:opacity-50 text-white text-sm font-semibold transition-colors whitespace-nowrap shrink-0 flex items-center justify-center gap-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
+                    className="w-full min-h-[46px] px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-[0.99] disabled:opacity-50 text-white text-sm font-bold tracking-wide transition-all shadow-md shadow-emerald-600/25 whitespace-nowrap shrink-0 flex items-center justify-center gap-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600"
                   >
                     {isLoading ? (
                       <>
@@ -1604,6 +1686,15 @@ export default function App() {
           className="admob-banner-backdrop fixed inset-x-0 bottom-0 z-20 pointer-events-none bg-[#F6F8F9]/95 dark:bg-slate-950/95 border-t border-slate-200/80 dark:border-slate-800/80 backdrop-blur-sm"
         />
       )}
+
+      <LanguageSelectModal
+        isOpen={selectingLangFor !== null}
+        onClose={() => setSelectingLangFor(null)}
+        targetType={selectingLangFor ?? "source"}
+        selectedCode={selectingLangFor === "source" ? sourceLang : targetLang}
+        otherCode={selectingLangFor === "source" ? targetLang : sourceLang}
+        onSelect={handleChooseLanguage}
+      />
     </div>
   );
 }

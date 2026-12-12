@@ -171,7 +171,24 @@ export const VoiceInputPanel: React.FC<VoiceInputPanelProps> = ({
   };
 
   const speakingLanguageLabel =
-    sourceLang === "th" ? "Thai" : sourceLang === "pao" ? "Pa'O" : "Thai, Pa'O, or English";
+    sourceLang === "th"
+      ? "Thai (ไทย)"
+      : sourceLang === "pao"
+        ? "Pa'O (ပအိုဝ်ႏ)"
+        : sourceLang === "my"
+          ? "Myanmar (မြန်မာ)"
+          : sourceLang === "shn"
+            ? "Shan (တႆး)"
+            : "Thai, Pa'O, Myanmar, or Shan";
+
+  const targetLanguageLabel =
+    targetLang === "th"
+      ? "Thai (ไทย)"
+      : targetLang === "pao"
+        ? "Pa'O (ပအိုဝ်ႏ)"
+        : targetLang === "my"
+          ? "Myanmar (မြန်မာ)"
+          : "Shan (တႆး)";
 
   return (
     <div className="flex flex-col h-full justify-between gap-3">
@@ -190,7 +207,7 @@ export const VoiceInputPanel: React.FC<VoiceInputPanelProps> = ({
             <div
               key={index}
               className={`w-2 rounded-sm transition-transform duration-75 origin-bottom ${
-                isRecording ? "bg-teal-700 dark:bg-teal-400" : "bg-slate-300 dark:bg-slate-600"
+                isRecording ? "bg-emerald-600 dark:bg-emerald-400" : "bg-slate-300 dark:bg-slate-600"
               }`}
               style={{
                 height: "100%",
@@ -205,8 +222,7 @@ export const VoiceInputPanel: React.FC<VoiceInputPanelProps> = ({
             {isRecording ? `Recording · ${formatDuration(elapsedSec)}` : isLoading ? "Transcribing & translating..." : "Ready for voice input"}
           </div>
           <p className="text-xs text-slate-500 dark:text-slate-400 max-w-xs leading-relaxed">
-            Speak in {speakingLanguageLabel} to translate into{" "}
-            {targetLang === "pao" ? "Pa'O (ပအိုဝ်ႏ)" : "Thai (ไทย)"}.
+            Speak in {speakingLanguageLabel} to translate into {targetLanguageLabel}.
           </p>
         </div>
       </div>
@@ -232,7 +248,7 @@ export const VoiceInputPanel: React.FC<VoiceInputPanelProps> = ({
             type="button"
             onClick={startRecording}
             disabled={isLoading}
-            className="min-h-[44px] px-4 py-2 rounded-xl bg-teal-700 hover:bg-teal-800 disabled:opacity-50 text-white text-sm font-semibold transition-colors whitespace-nowrap shrink-0 flex items-center justify-center gap-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
+            className="min-h-[44px] px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-[0.99] disabled:opacity-50 text-white text-sm font-bold transition-all shadow-md shadow-emerald-600/25 whitespace-nowrap shrink-0 flex items-center justify-center gap-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600"
           >
             {isLoading ? (
               <>
